@@ -24,7 +24,7 @@ export interface AppModalsConfig {
 export const MODAL_CONFIGS: AppModalsConfig = {
   submit: {
     title: 'Submit Answers?',
-    message: 'Submitting will lock your word answers and enable marking (Circle, Cross & Clear).',
+    message: 'Submitting will lock your word answers and enable marking.',
     confirmText: 'Submit & Lock Words',
     icon: Send,
     iconBg: '#FCE6F3',

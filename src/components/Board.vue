@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted } from 'vue';
 import { Star, RotateCcw, Check, Trophy, Move, Send, Palette, Flag } from 'lucide-vue-next';
 import ConfirmModal from './ConfirmModal.vue';
 import ColorSelectModal from './ColorSelectModal.vue';
+import StatusSelectModal, { type CellStatus } from './StatusSelectModal.vue';
 import { THEMES, type ThemeOption } from '../config/themes';
 import { MODAL_CONFIGS } from '../config/modals';
 
@@ -58,6 +59,7 @@ const showResetModal = ref(false);
 const showNextRoundModal = ref(false);
 const showSubmitModal = ref(false);
 const showColorSelectModal = ref(false); // Controlled based on saved session
+const selectedCellIndex = ref<number | null>(null);
 
 // Load persisted state on component mount
 onMounted(() => {
@@ -145,26 +147,44 @@ const finalScore = computed(() => {
   return rounds.value.reduce((sum: number, r) => sum + (r || 0), 0);
 });
 
-function cycleMark(i: number) {
+function openStatusModal(index: number) {
   // Disallow marking if game is over or answers not submitted
   if (isGameOver.value || !isSubmitted.value) return;
-
-  const current = marks.value[i];
-  // Cycle: None -> Circle -> Cross -> None
-  const next = current === 'none' ? 'correct' : current === 'correct' ? 'wrong' : 'none';
-  marks.value[i] = next;
-
-  if (next !== 'correct') {
-    stars.value[i] = false;
-  }
+  selectedCellIndex.value = index;
 }
 
-function toggleStar(i: number, e: Event) {
-  e.stopPropagation();
-  // Disallow star toggle if game is over, not submitted, or not marked as circle
-  if (!isGameOver.value && isSubmitted.value && marks.value[i] === 'correct') {
-    stars.value[i] = !stars.value[i];
+function getCellStatus(index: number): CellStatus {
+  if (marks.value[index] === 'correct') {
+    return stars.value[index] ? 'star' : 'circle';
   }
+  if (marks.value[index] === 'wrong') {
+    return 'wrong';
+  }
+  return 'none';
+}
+
+function applyCellStatus(status: CellStatus) {
+  const i = selectedCellIndex.value;
+  if (i === null || isGameOver.value || !isSubmitted.value) {
+    selectedCellIndex.value = null;
+    return;
+  }
+
+  if (status === 'none') {
+    marks.value[i] = 'none';
+    stars.value[i] = false;
+  } else if (status === 'circle') {
+    marks.value[i] = 'correct';
+    stars.value[i] = false;
+  } else if (status === 'star') {
+    marks.value[i] = 'correct';
+    stars.value[i] = true;
+  } else if (status === 'wrong') {
+    marks.value[i] = 'wrong';
+    stars.value[i] = false;
+  }
+
+  selectedCellIndex.value = null;
 }
 
 // Submit Answers logic
@@ -187,6 +207,7 @@ function promptRecordRound() {
 // Confirm next round
 function confirmRecordRound() {
   showNextRoundModal.value = false;
+  selectedCellIndex.value = null;
   if (isGameOver.value) return;
 
   rounds.value[activeRound.value] = totals.value.live;
@@ -212,6 +233,7 @@ function promptReset() {
 // Confirm reset (clears localStorage session & triggers color picker for new game)
 function confirmReset() {
   showResetModal.value = false;
+  selectedCellIndex.value = null;
   localStorage.removeItem(STORAGE_KEY);
   words.value = Array(9).fill('');
   marks.value = Array(9).fill('none');
@@ -293,7 +315,7 @@ function confirmTheme() {
                     marks[r * 3 + c] === 'correct' ? 'card-correct' : marks[r * 3 + c] === 'wrong' ? 'card-wrong' : 'card-none',
                     { 'card-clickable': isSubmitted && !isGameOver }
                   ]"
-                  @click="cycleMark(r * 3 + c)"
+                  @click="openStatusModal(r * 3 + c)"
                 >
                   <!-- Hand Circle SVG -->
                   <svg v-if="marks[r * 3 + c] === 'correct'" viewBox="0 0 200 100" class="overlay-svg">
@@ -323,19 +345,15 @@ function confirmTheme() {
                   </div>
                 </button>
                 
-                <!-- Star Button -->
-                <button
-                  class="star-btn"
-                  :class="{ 
-                    'star-active': stars[r * 3 + c],
-                    'star-disabled': isGameOver || !isSubmitted || marks[r * 3 + c] !== 'correct'
-                  }"
-                  :disabled="isGameOver || !isSubmitted || marks[r * 3 + c] !== 'correct'"
-                  @click="toggleStar(r * 3 + c, $event)"
-                  title="Star Bonus (+2 pts - requires Circle)"
+                <!-- Star Indicator Badge (shown when starred via status popup) -->
+                <div
+                  v-if="stars[r * 3 + c]"
+                  class="star-badge"
+                  aria-label="Jinx Star Bonus"
+                  title="Star Bonus (+2 pts)"
                 >
-                  <Star :size="16" :fill="stars[r * 3 + c] ? INK : 'none'" :color="stars[r * 3 + c] ? INK : '#B7ADC9'" />
-                </button>
+                  <Star :size="16" :fill="INK" :color="INK" />
+                </div>
               </div>
 
               <!-- Row Badge aligned exactly to the right of each row -->
@@ -458,6 +476,16 @@ function confirmTheme() {
         </div>
       </div>
     </div>
+
+    <!-- Cell Answer & Status Selection Modal -->
+    <StatusSelectModal
+      :is-open="selectedCellIndex !== null"
+      :word="selectedCellIndex !== null ? words[selectedCellIndex] : ''"
+      :current-status="selectedCellIndex !== null ? getCellStatus(selectedCellIndex) : 'none'"
+      :cell-number="selectedCellIndex !== null ? selectedCellIndex + 1 : undefined"
+      @select="applyCellStatus"
+      @close="selectedCellIndex = null"
+    />
 
     <!-- Board Color Selection Modal -->
     <ColorSelectModal
@@ -793,7 +821,7 @@ $ink: #2B1B3D;
   }
 }
 
-.star-btn {
+.star-badge {
   position: absolute;
   top: -0.5rem;
   right: -0.5rem;
@@ -803,26 +831,11 @@ $ink: #2B1B3D;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: white;
-  border: 2px solid #D8D2E6;
-  transition: transform 0.15s ease;
-
-  &:hover:not(.star-disabled) {
-    transform: scale(1.1);
-  }
-  &:active:not(.star-disabled) {
-    transform: scale(0.9);
-  }
-
-  &.star-active {
-    background: $orange;
-    border-color: #C9791A;
-  }
-
-  &.star-disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
+  background: $orange;
+  border: 2px solid #C9791A;
+  pointer-events: none;
+  z-index: 15;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
 /* Pills & Badges */
