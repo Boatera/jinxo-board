@@ -1,42 +1,27 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue';
-import { Star, RotateCcw, Check, Trophy, Move, Send, Palette, Flag } from 'lucide-vue-next';
+import { Star, RotateCcw, Check, Trophy, Move, Lock, Palette, Flag, Dices } from 'lucide-vue-next';
 import ConfirmModal from './ConfirmModal.vue';
 import ColorSelectModal from './ColorSelectModal.vue';
 import StatusSelectModal, { type CellStatus } from './StatusSelectModal.vue';
 import { THEMES, type ThemeOption } from '../config/themes';
-import { MODAL_CONFIGS } from '../config/modals';
+import { getModalConfigs } from '../config/modals';
+import { UI_TEXT } from '../config/i18n';
+import { generateRandomQuestion, type QuestionLang } from '../utils/questionGenerator';
 
 const STORAGE_KEY = 'jinxo_board_state';
-const INITIAL_WORDS = Array(9).fill("");
-
-const PINK = "#E01C8E";
-const ORANGE = "#F5A623";
-const GREEN = "#2FBF88";
-const INK = "#2B1B3D";
-
-
+const INITIAL_WORDS = Array(9).fill('');
 
 const currentThemeId = ref<string>('purple');
 const currentTheme = computed(() => {
   return THEMES.find(t => t.id === currentThemeId.value) || THEMES[2]; // Default to Purple
 });
 
-const shapes = [
-  { x: 3, y: 4, r: -18, c: PINK, type: "square" },
-  { x: 92, y: 6, r: 20, c: ORANGE, type: "tri" },
-  { x: 48, y: 2, r: 0, c: GREEN, type: "zig" },
-  { x: 2, y: 60, r: 12, c: "#5DD6F0", type: "tri" },
-  { x: 95, y: 55, r: -10, c: "#B79CE0", type: "diamond" },
-  { x: 6, y: 95, r: 0, c: ORANGE, type: "tri" },
-  { x: 90, y: 93, r: 15, c: PINK, type: "zig" },
-];
-
 const words = ref<string[]>([...INITIAL_WORDS]);
 const marks = ref<('none' | 'correct' | 'wrong')[]>(Array(9).fill('none'));
 const stars = ref<boolean[]>(Array(9).fill(false));
 
-// Answer lock state: when false, word inputs are editable but marking (circle, x, star) is disabled
+// Answer lock state: when false, word inputs are editable but marking is disabled
 const isSubmitted = ref<boolean>(false);
 
 // Game Over state: when activeRound >= 3 (after Round 3 is recorded)
@@ -54,11 +39,14 @@ const starBonus = 2;
 const rounds = ref<(number | null)[]>([null, null, null]);
 const activeRound = ref<number>(0);
 
+const currentQuestion = ref<string>('');
+const questionLang = ref<QuestionLang>('id');
+
 // Modal state
 const showResetModal = ref(false);
 const showNextRoundModal = ref(false);
 const showSubmitModal = ref(false);
-const showColorSelectModal = ref(false); // Controlled based on saved session
+const showColorSelectModal = ref(false);
 const selectedCellIndex = ref<number | null>(null);
 
 // Load persisted state on component mount
@@ -74,8 +62,14 @@ onMounted(() => {
       if (parsed.rounds) rounds.value = parsed.rounds;
       if (parsed.activeRound !== undefined) activeRound.value = parsed.activeRound;
       if (parsed.currentThemeId) currentThemeId.value = parsed.currentThemeId;
+      if (parsed.questionLang === 'id' || parsed.questionLang === 'en') {
+        questionLang.value = parsed.questionLang;
+      }
+      if (typeof parsed.currentQuestion === 'string' && (parsed.activeRound ?? 0) < 3) {
+        currentQuestion.value = parsed.currentQuestion;
+      }
       showColorSelectModal.value = false;
-    } catch (e) {
+    } catch {
       showColorSelectModal.value = true;
     }
   } else {
@@ -85,7 +79,7 @@ onMounted(() => {
 
 // Watch state changes and save to localStorage
 watch(
-  [words, marks, stars, isSubmitted, rounds, activeRound, currentThemeId],
+  [words, marks, stars, isSubmitted, rounds, activeRound, currentThemeId, currentQuestion, questionLang],
   () => {
     const payload = {
       words: words.value,
@@ -95,10 +89,33 @@ watch(
       rounds: rounds.value,
       activeRound: activeRound.value,
       currentThemeId: currentThemeId.value,
+      currentQuestion: currentQuestion.value,
+      questionLang: questionLang.value,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   },
   { deep: true }
+);
+
+watch(
+  questionLang,
+  lang => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang;
+    }
+  },
+  { immediate: true }
+);
+
+const t = computed(() => UI_TEXT[questionLang.value]);
+const modalConfigs = computed(() => getModalConfigs(questionLang.value));
+
+const completedRows = computed(() =>
+  [0, 1, 2].map(r => [0, 1, 2].every(c => marks.value[r * 3 + c] === 'correct'))
+);
+
+const completedCols = computed(() =>
+  [0, 1, 2].map(c => [0, 1, 2].every(r => marks.value[r * 3 + c] === 'correct'))
 );
 
 const totals = computed(() => {
@@ -108,29 +125,20 @@ const totals = computed(() => {
 
   for (let i = 0; i < 9; i++) {
     if (marks.value[i] !== 'correct') continue;
-
-    // Circle adds 1 point per card
     cTotal += circleBonus;
-
-    // Star adds +2 points if active on a Circle
     if (stars.value[i]) {
       sTotal += starBonus;
     }
   }
 
-  // Bingo Bonus Calculation:
-  // If a row is full of circles, add the row's point value (Row 1=3, Row 2=2, Row 3=1)
   for (let r = 0; r < 3; r++) {
-    const isRowFull = [0, 1, 2].every(c => marks.value[r * 3 + c] === 'correct');
-    if (isRowFull) {
+    if (completedRows.value[r]) {
       bTotal += rowPoints[r];
     }
   }
 
-  // If a col is full of circles, add the col's point value (Col 1=1, Col 2=2, Col 3=3)
   for (let c = 0; c < 3; c++) {
-    const isColFull = [0, 1, 2].every(r => marks.value[r * 3 + c] === 'correct');
-    if (isColFull) {
+    if (completedCols.value[c]) {
       bTotal += colPoints[c];
     }
   }
@@ -147,8 +155,17 @@ const finalScore = computed(() => {
   return rounds.value.reduce((sum: number, r) => sum + (r || 0), 0);
 });
 
+const phaseSummary = computed(() => {
+  if (isGameOver.value) return t.value.phaseDone;
+  if (!isSubmitted.value) return t.value.phaseWrite(activeRound.value + 1);
+  return t.value.phaseScore(activeRound.value + 1);
+});
+
+const nextRoundModalConfig = computed(() =>
+  modalConfigs.value.nextRound(activeRound.value + 1, totals.value.live)
+);
+
 function openStatusModal(index: number) {
-  // Disallow marking if game is over or answers not submitted
   if (isGameOver.value || !isSubmitted.value) return;
   selectedCellIndex.value = index;
 }
@@ -187,7 +204,23 @@ function applyCellStatus(status: CellStatus) {
   selectedCellIndex.value = null;
 }
 
-// Submit Answers logic
+function resetQuestion() {
+  currentQuestion.value = '';
+}
+
+function handleGenerateQuestion() {
+  if (isGameOver.value) return;
+  currentQuestion.value = generateRandomQuestion(questionLang.value, currentQuestion.value);
+}
+
+function setQuestionLang(lang: QuestionLang) {
+  if (questionLang.value === lang) return;
+  questionLang.value = lang;
+  if (currentQuestion.value && !isGameOver.value) {
+    currentQuestion.value = generateRandomQuestion(lang, currentQuestion.value);
+  }
+}
+
 function promptSubmit() {
   if (isGameOver.value || isSubmitted.value) return;
   showSubmitModal.value = true;
@@ -198,13 +231,11 @@ function confirmSubmit() {
   isSubmitted.value = true;
 }
 
-// Request next round (triggers pop-up)
 function promptRecordRound() {
   if (isGameOver.value || !isSubmitted.value) return;
   showNextRoundModal.value = true;
 }
 
-// Confirm next round
 function confirmRecordRound() {
   showNextRoundModal.value = false;
   selectedCellIndex.value = null;
@@ -212,12 +243,11 @@ function confirmRecordRound() {
 
   rounds.value[activeRound.value] = totals.value.live;
   activeRound.value = activeRound.value + 1;
+  resetQuestion();
 
   if (activeRound.value >= 3) {
-    // Game Over after Round 3: keep final board state locked
     isSubmitted.value = true;
   } else {
-    // Round 1 & 2: reset words form, marks, and answers lock for next round
     words.value = Array(9).fill('');
     marks.value = Array(9).fill('none');
     stars.value = Array(9).fill(false);
@@ -225,12 +255,10 @@ function confirmRecordRound() {
   }
 }
 
-// Request reset (triggers pop-up)
 function promptReset() {
   showResetModal.value = true;
 }
 
-// Confirm reset (clears localStorage session & triggers color picker for new game)
 function confirmReset() {
   showResetModal.value = false;
   selectedCellIndex.value = null;
@@ -241,6 +269,7 @@ function confirmReset() {
   rounds.value = [null, null, null];
   activeRound.value = 0;
   isSubmitted.value = false;
+  resetQuestion();
   showColorSelectModal.value = true;
 }
 
@@ -255,115 +284,197 @@ function confirmTheme() {
 
 <template>
   <div class="app-container">
-    <div
+    <main
       class="card-wrapper"
       :style="{
-        background: currentTheme.gradient,
-        borderColor: currentTheme.border
+        backgroundColor: currentTheme.surface,
+        backgroundImage: `radial-gradient(${currentTheme.dots} 2px, transparent 2px)`,
+        boxShadow: `inset 0 0 0 3px ${currentTheme.trim}, var(--shadow-board)`,
+        '--chip-bg': currentTheme.chipBg,
+        '--chip-hover-bg': currentTheme.chipHoverBg,
+        '--header-ink': currentTheme.headerInk,
       }"
     >
-      <!-- Confetti / Background Shapes -->
-      <div class="confetti-container">
-        <div
-          v-for="(s, i) in shapes"
-          :key="i"
-          class="shape-item"
-          :style="{
-            left: s.x + '%',
-            top: s.y + '%',
-            transform: `rotate(${s.r}deg)`
-          }"
-        >
-          <div v-if="s.type === 'square'" class="shape-square" :style="{ background: s.c }" />
-          <div
-            v-else-if="s.type === 'tri'"
-            class="shape-tri"
-            :style="{ borderBottomColor: s.c }"
-          />
-          <div v-else-if="s.type === 'diamond'" class="shape-diamond" :style="{ background: s.c }" />
-          <svg v-else-if="s.type === 'zig'" width="26" height="14" viewBox="0 0 26 14">
-            <polyline points="0,12 6,2 13,12 19,2 26,12" fill="none" :stroke="s.c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
+      <!-- Die-Cut Board Header -->
+      <header class="card-header">
+        <div class="brand-cluster">
+          <h1 class="brand-badge" aria-label="JiNXO">
+            <span class="brand-jinx">JiNX</span><span class="brand-o">O</span>
+          </h1>
+          <span class="phase-pill">{{ phaseSummary }}</span>
         </div>
-      </div>
 
-      <!-- Title & Reset Header -->
-      <div class="card-header">
-        <h1 class="card-title">JinxO</h1>
         <div class="header-actions">
-          <button class="icon-header-btn" @click="showColorSelectModal = true" title="Change Board Color">
-            <Palette :size="16" /> Color
+          <button
+            type="button"
+            class="header-chip-btn"
+            @click="showColorSelectModal = true"
+          >
+            <Palette :size="15" />
+            <span>{{ t.boardColor }}</span>
           </button>
-          <button class="reset-btn" @click="promptReset" title="New Game">
-            <RotateCcw :size="15" /> New Game
+          <button
+            type="button"
+            class="header-chip-btn"
+            @click="promptReset"
+          >
+            <RotateCcw :size="15" />
+            <span>{{ t.newGame }}</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      <!-- Main Layout -->
+      <!-- Round Question Prompt Card -->
+      <section
+        class="prompt-card"
+        :class="{ 'has-question': Boolean(currentQuestion) }"
+        :aria-label="t.roundQuestionAria"
+      >
+        <div class="prompt-content" aria-live="polite">
+          <p v-if="currentQuestion" class="prompt-question-text">
+            {{ currentQuestion }}
+          </p>
+          <p v-else class="prompt-empty-text">
+            {{ isGameOver ? t.promptFinished : t.promptEmpty }}
+          </p>
+        </div>
+
+        <div class="prompt-controls">
+          <div class="lang-switch" role="group" :aria-label="t.langSwitchAria">
+            <button
+              type="button"
+              class="lang-btn"
+              :class="{ 'is-active': questionLang === 'id' }"
+              :aria-pressed="questionLang === 'id'"
+              @click="setQuestionLang('id')"
+            >
+              ID
+            </button>
+            <button
+              type="button"
+              class="lang-btn"
+              :class="{ 'is-active': questionLang === 'en' }"
+              :aria-pressed="questionLang === 'en'"
+              @click="setQuestionLang('en')"
+            >
+              EN
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="prompt-btn"
+            :disabled="isGameOver"
+            @click="handleGenerateQuestion"
+          >
+            <Dices :size="17" />
+            <span>{{ t.randomQuestion }}</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Main Board & Clipped Score Sheet -->
       <div class="card-body">
-        <!-- Grid Area -->
-        <div class="board-main-area">
+        <!-- 3x3 Dry-Erase Grid + Row/Column Bingo Pins -->
+        <section class="board-main-area" :aria-label="t.clueGridAria">
           <div class="grid-layout">
-            <!-- 3 Rows -->
             <div v-for="r in [0, 1, 2]" :key="r" class="grid-row">
-              <!-- 3 Cells in Row -->
               <div v-for="c in [0, 1, 2]" :key="c" class="cell-container">
                 <button
+                  type="button"
                   class="word-card-btn"
                   :class="[
-                    marks[r * 3 + c] === 'correct' ? 'card-correct' : marks[r * 3 + c] === 'wrong' ? 'card-wrong' : 'card-none',
-                    { 'card-clickable': isSubmitted && !isGameOver }
+                    marks[r * 3 + c] === 'correct'
+                      ? 'card-correct'
+                      : marks[r * 3 + c] === 'wrong'
+                        ? 'card-wrong'
+                        : 'card-none',
+                    {
+                      'card-editable': !isSubmitted && !isGameOver,
+                      'card-clickable': isSubmitted && !isGameOver,
+                    }
                   ]"
+                  :aria-label="t.squareAria(r * 3 + c + 1, words[r * 3 + c].trim())"
                   @click="openStatusModal(r * 3 + c)"
                 >
-                  <!-- Hand Circle SVG -->
-                  <svg v-if="marks[r * 3 + c] === 'correct'" viewBox="0 0 200 100" class="overlay-svg">
+                  <!-- Dry-erase Circle SVG -->
+                  <svg
+                    v-if="marks[r * 3 + c] === 'correct'"
+                    viewBox="0 0 200 100"
+                    class="overlay-svg"
+                    aria-hidden="true"
+                  >
                     <ellipse
-                      cx="100" cy="50" rx="90" ry="42"
-                      fill="none" :stroke="GREEN" stroke-width="7"
+                      cx="100"
+                      cy="50"
+                      rx="86"
+                      ry="41"
+                      fill="none"
+                      stroke="#1CA672"
+                      stroke-width="7.5"
                       stroke-linecap="round"
                     />
                   </svg>
-                  <!-- Hand Cross SVG -->
-                  <svg v-if="marks[r * 3 + c] === 'wrong'" viewBox="0 0 200 100" class="overlay-svg">
-                    <line x1="14" y1="12" x2="186" y2="90" stroke="#E5484D" stroke-width="7" stroke-linecap="round" />
-                    <line x1="186" y1="16" x2="16" y2="86" stroke="#E5484D" stroke-width="7" stroke-linecap="round" />
+
+                  <!-- Dry-erase Cross SVG -->
+                  <svg
+                    v-if="marks[r * 3 + c] === 'wrong'"
+                    viewBox="0 0 200 100"
+                    class="overlay-svg"
+                    aria-hidden="true"
+                  >
+                    <line
+                      x1="18"
+                      y1="14"
+                      x2="182"
+                      y2="86"
+                      stroke="#DF3B43"
+                      stroke-width="7.5"
+                      stroke-linecap="round"
+                    />
+                    <line
+                      x1="182"
+                      y1="16"
+                      x2="18"
+                      y2="84"
+                      stroke="#DF3B43"
+                      stroke-width="7.5"
+                      stroke-linecap="round"
+                    />
                   </svg>
-                  
-                  <!-- Typing State: Textarea (Only when NOT submitted and game NOT over) -->
+
+                  <!-- Typing Phase: Dry-Erase Marker Textarea -->
                   <textarea
                     v-if="!isSubmitted && !isGameOver"
                     v-model="words[r * 3 + c]"
-                    placeholder="Type word..."
+                    :placeholder="t.writeCluePlaceholder"
                     rows="2"
                     class="word-input"
+                    :aria-label="t.clueInputAria(r * 3 + c + 1)"
                   />
-                  <!-- Submitted or Game Over State: Rendered Display -->
+                  <!-- Locked / Marking Phase: Rendered Clue -->
                   <div v-else class="submitted-word-display">
                     {{ words[r * 3 + c] }}
                   </div>
                 </button>
-                
-                <!-- Star Indicator Badge (shown when starred via status popup) -->
+
+                <!-- Jinx Star Stamp Badge -->
                 <div
                   v-if="stars[r * 3 + c]"
                   class="star-badge"
-                  aria-label="Jinx Star Bonus"
-                  title="Star Bonus (+2 pts)"
+                  :aria-label="t.jinxStarBonus"
+                  :title="t.jinxStarBonus"
                 >
-                  <Star :size="16" :fill="INK" :color="INK" />
+                  <Star :size="15" fill="#231433" color="#231433" />
                 </div>
               </div>
 
-              <!-- Row Badge aligned exactly to the right of each row -->
+              <!-- Row Bingo Pin (highlights in Sync Gold when row has 3 circles) -->
               <div class="row-pill-wrapper">
                 <div
-                  class="point-pill row-pill"
-                  :style="{
-                    background: '#E01C8E',
-                    color: '#FFFFFF'
-                  }"
+                  class="point-pill"
+                  :class="{ 'pin-complete': completedRows[r] }"
+                  :title="t.rowBingoTitle(r + 1, rowPoints[r], completedRows[r])"
                 >
                   {{ rowPoints[r] }}
                 </div>
@@ -371,111 +482,116 @@ function confirmTheme() {
             </div>
           </div>
 
-          <!-- Column Indicators (Static 1, 2, 3 below each column) -->
+          <!-- Column Bingo Pins (1, 2, 3) -->
           <div class="col-points-grid">
-            <div v-for="val in colPoints" :key="val" class="col-pill-wrapper">
+            <div v-for="(val, c) in colPoints" :key="c" class="col-pill-wrapper">
               <div
-                class="point-pill col-pill"
-                :style="{
-                  background: '#E01C8E',
-                  color: '#FFFFFF'
-                }"
+                class="point-pill"
+                :class="{ 'pin-complete': completedCols[c] }"
+                :title="t.colBingoTitle(c + 1, val, completedCols[c])"
               >
                 {{ val }}
               </div>
             </div>
-            <!-- Empty spacer for the right-hand row badge column -->
-            <div class="col-pill-spacer" />
+            <div class="col-pill-spacer" aria-hidden="true" />
           </div>
-        </div>
+        </section>
 
-        <!-- Sidebar Scoring -->
-        <div class="sidebar-scoring">
-          <!-- Circle Row (+1 pt per circled card) -->
-          <div class="score-row">
-            <div class="score-label-group">
-              <div class="icon-circle" :style="{ background: GREEN }">
-                <svg viewBox="0 0 380.734 380.734" class="custom-circle-icon">
-                  <path fill="#2B1B3D" d="M190.367,0C85.23,0,0,85.23,0,190.367s85.23,190.367,190.367,190.367s190.367-85.23,190.367-190.367 S295.504,0,190.367,0z M299.002,298.36c-28.996,28.996-67.57,44.959-108.634,44.959S110.723,327.35,81.733,298.36 c-28.865-28.876-44.769-67.227-44.769-107.993c0-40.771,15.904-79.128,44.769-107.993c28.99-28.996,67.57-44.959,108.634-44.959 c41.054,0,79.639,15.969,108.629,44.959c28.871,28.865,44.763,67.221,44.763,107.993 C343.765,231.133,327.867,269.489,299.002,298.36z"/>
-                </svg>
-              </div>
+        <!-- Clipped Paper Score Pad -->
+        <aside class="sidebar-scoring" :aria-label="t.scoreSheetAria">
+          <div class="score-breakdown">
+            <div class="score-row">
+              <span class="score-label-group">
+                <span class="icon-stamp stamp-circle" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="7.5" fill="none" stroke="#FFFDF9" stroke-width="3.2" />
+                  </svg>
+                </span>
+                <span class="score-name">{{ t.circles }}</span>
+              </span>
+              <span class="score-box">{{ totals.circleTotal }}</span>
             </div>
-            <div class="score-box">{{ totals.circleTotal }}</div>
-          </div>
 
-          <!-- Star Row (+2 pt per starred card) -->
-          <div class="score-row">
-            <div class="score-label-group">
-              <div class="icon-circle" :style="{ background: ORANGE }">
-                <Star :size="13" :color="INK" :fill="INK" class="icon-star-center" />
-              </div>
+            <div class="score-row">
+              <span class="score-label-group">
+                <span class="icon-stamp stamp-star" aria-hidden="true">
+                  <Star :size="13" color="#231433" fill="#231433" />
+                </span>
+                <span class="score-name">{{ t.jinxStars }}</span>
+              </span>
+              <span class="score-box">{{ totals.starTotal }}</span>
             </div>
-            <div class="score-box">{{ totals.starTotal }}</div>
-          </div>
 
-          <!-- Line/Bingo Bonus Row -->
-          <div class="score-row">
-            <div class="score-label-group">
-              <div class="icon-circle" :style="{ background: PINK }">
-                <Move :size="14" color="white" />
-              </div>
+            <div class="score-row">
+              <span class="score-label-group">
+                <span class="icon-stamp stamp-bingo" aria-hidden="true">
+                  <Move :size="13" color="#FFFDF9" />
+                </span>
+                <span class="score-name">{{ t.bingoLines }}</span>
+              </span>
+              <span class="score-box">{{ totals.bingoTotal }}</span>
             </div>
-            <div class="score-box">{{ totals.bingoTotal }}</div>
           </div>
 
-          <div class="divider" />
+          <div class="pad-rule" />
 
-          <div class="section-label">Current Round</div>
-          <div class="live-score-box">{{ totals.live }}</div>
+          <div class="round-tally-card">
+            <span class="tally-label">{{ t.roundScore }}</span>
+            <span class="live-score-box">{{ totals.live }}</span>
+          </div>
 
-          <!-- Submit Answers Button (Active during typing phase of Rounds 1, 2, 3) -->
+          <!-- Primary Round Action -->
           <button
             v-if="!isSubmitted && !isGameOver"
+            type="button"
             class="action-btn submit-btn"
             @click="promptSubmit"
           >
-            <Send :size="16" />
-            <span>Submit Answers</span>
+            <Lock :size="15" />
+            <span>{{ t.lockClues }}</span>
           </button>
 
-          <!-- Record & Next Round Button (Active after submission in Rounds 1, 2, 3) -->
           <button
             v-else-if="!isGameOver"
+            type="button"
             class="action-btn record-btn"
             @click="promptRecordRound"
           >
             <Check :size="16" />
-            <span>Record Round {{ activeRound + 1 }}</span>
+            <span>{{ activeRound === 2 ? t.finishGame : t.saveRound(activeRound + 1) }}</span>
           </button>
 
-          <!-- Game Over Badge (Replaces submit/record button after Round 3) -->
-          <div v-else class="action-btn game-over-btn">
-            <Flag :size="16" />
-            <span>Game Over!</span>
+          <div v-else class="action-btn game-over-badge">
+            <Flag :size="15" />
+            <span>{{ t.gameComplete }}</span>
           </div>
 
-          <!-- Rounds History -->
+          <!-- 3-Round Ledger -->
           <div class="rounds-history">
             <div
               v-for="r in [0, 1, 2]"
               :key="r"
               class="round-history-item"
-              :class="{ 'round-active': r < activeRound || rounds[r] !== null }"
+              :class="{
+                'round-recorded': rounds[r] !== null,
+                'round-current': r === activeRound && !isGameOver,
+              }"
             >
-              <span class="round-label">ROUND {{ r + 1 }}</span>
-              <span class="round-val">{{ rounds[r] !== null ? rounds[r] : "–" }}</span>
+              <span class="round-label">{{ t.roundLabel(r + 1) }}</span>
+              <span class="round-val">{{ rounds[r] !== null ? rounds[r] : '–' }}</span>
             </div>
           </div>
 
-          <div class="divider" />
-
-          <div class="section-label trophy-label">
-            <Trophy :size="13" /> Final Score
+          <div class="final-score-card">
+            <span class="final-label">
+              <Trophy :size="14" />
+              <span>{{ t.totalScore }}</span>
+            </span>
+            <span class="final-score-val">{{ finalScore }}</span>
           </div>
-          <div class="final-score-box">{{ finalScore }}</div>
-        </div>
+        </aside>
       </div>
-    </div>
+    </main>
 
     <!-- Cell Answer & Status Selection Modal -->
     <StatusSelectModal
@@ -483,6 +599,7 @@ function confirmTheme() {
       :word="selectedCellIndex !== null ? words[selectedCellIndex] : ''"
       :current-status="selectedCellIndex !== null ? getCellStatus(selectedCellIndex) : 'none'"
       :cell-number="selectedCellIndex !== null ? selectedCellIndex + 1 : undefined"
+      :lang="questionLang"
       @select="applyCellStatus"
       @close="selectedCellIndex = null"
     />
@@ -491,6 +608,7 @@ function confirmTheme() {
     <ColorSelectModal
       :is-open="showColorSelectModal"
       :selected-theme-id="currentThemeId"
+      :lang="questionLang"
       @select="selectTheme"
       @confirm="confirmTheme"
       @close="showColorSelectModal = false"
@@ -499,30 +617,36 @@ function confirmTheme() {
     <!-- Confirmation Modals -->
     <ConfirmModal
       :is-open="showSubmitModal"
-      title="Submit Answers?"
-      message="Submitting will lock your word answers and enable marking."
-      confirm-text="Submit & Lock Words"
-      variant="primary"
+      :title="modalConfigs.submit.title"
+      :message="modalConfigs.submit.message"
+      :confirm-text="modalConfigs.submit.confirmText"
+      :cancel-text="modalConfigs.submit.cancelText"
+      :icon="modalConfigs.submit.icon"
+      :variant="modalConfigs.submit.variant"
       @confirm="confirmSubmit"
       @cancel="showSubmitModal = false"
     />
 
     <ConfirmModal
       :is-open="showResetModal"
-      title="Reset Game?"
-      message="Are you sure you want to reset all words, marks, and round scores? You will be prompted to pick your board color."
-      confirm-text="Reset All"
-      variant="danger"
+      :title="modalConfigs.reset.title"
+      :message="modalConfigs.reset.message"
+      :confirm-text="modalConfigs.reset.confirmText"
+      :cancel-text="modalConfigs.reset.cancelText"
+      :icon="modalConfigs.reset.icon"
+      :variant="modalConfigs.reset.variant"
       @confirm="confirmReset"
       @cancel="showResetModal = false"
     />
 
     <ConfirmModal
       :is-open="showNextRoundModal"
-      :title="`Record Round ${activeRound + 1}?`"
-      :message="`Save current round score of ${totals.live} points and proceed to the next round?`"
-      confirm-text="Record & Next"
-      variant="primary"
+      :title="nextRoundModalConfig.title"
+      :message="nextRoundModalConfig.message"
+      :confirm-text="nextRoundModalConfig.confirmText"
+      :cancel-text="nextRoundModalConfig.cancelText"
+      :icon="nextRoundModalConfig.icon"
+      :variant="nextRoundModalConfig.variant"
       @confirm="confirmRecordRound"
       @cancel="showNextRoundModal = false"
     />
@@ -530,12 +654,6 @@ function confirmTheme() {
 </template>
 
 <style lang="scss" scoped>
-$pink: #E01C8E;
-$orange: #F5A623;
-$green: #2FBF88;
-$cream: #FBF8F1;
-$ink: #2B1B3D;
-
 .app-container {
   width: 100%;
   min-height: 100vh;
@@ -543,73 +661,92 @@ $ink: #2B1B3D;
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  font-family: 'Nunito', sans-serif;
-}
-
-.card-wrapper {
-  position: relative;
-  width: 100%;
-  max-width: 56rem;
-  border-radius: 28px;
-  padding: 1.25rem;
-  border: 10px solid;
-  transition: background 0.3s ease, border-color 0.3s ease;
+  font-family: var(--font-board);
 
   @media (min-width: 640px) {
     padding: 1.5rem;
   }
 }
 
-/* Background Confetti Shapes */
-.confetti-container {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.shape-item {
-  position: absolute;
-  opacity: 0.5;
-}
-
-.shape-square {
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-}
-
-.shape-tri {
-  width: 0;
-  height: 0;
-  border-left: 9px solid transparent;
-  border-right: 9px solid transparent;
-  border-bottom: 16px solid;
-}
-
-.shape-diamond {
-  width: 14px;
-  height: 14px;
-  transform: rotate(45deg);
-  border-radius: 2px;
-}
-
-/* Header */
-.card-header {
+.card-wrapper {
   position: relative;
+  width: 100%;
+  max-width: 56rem;
+  border-radius: 26px;
+  padding: 1.15rem;
+  border: 4px solid var(--ink);
+  background-size: 16px 16px;
+  transition: background-color 0.25s ease;
+
+  @media (min-width: 640px) {
+    padding: 1.5rem;
+  }
+}
+
+/* Header & Pop-Art JiNXO Nameplate */
+.card-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1rem;
-  padding: 0 0.5rem;
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
 }
 
-.card-title {
-  color: white;
-  font-family: 'Baloo 2', sans-serif;
+.brand-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.brand-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 12px;
+  background: var(--magenta);
+  border: 2.5px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  transform: rotate(-1.5deg);
+  font-family: var(--font-board);
   font-weight: 800;
-  font-size: clamp(22px, 3.4vw, 34px);
-  margin: 0;
+  font-size: clamp(1.35rem, 2.8vw, 1.8rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  user-select: none;
+}
+
+.brand-jinx {
+  color: var(--gold);
+  text-shadow: 1.5px 1.5px 0 var(--ink);
+}
+
+.brand-o {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35em;
+  height: 1.15em;
+  margin-left: 0.1rem;
+  border-radius: 8px;
+  background: var(--whiteboard);
+  color: var(--magenta);
+  border: 2px solid var(--ink);
+}
+
+.phase-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.75rem;
+  border-radius: 9999px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .header-actions {
@@ -618,62 +755,176 @@ $ink: #2B1B3D;
   gap: 0.5rem;
 }
 
-.icon-header-btn {
-  display: flex;
+.header-chip-btn {
+  display: inline-flex;
   align-items: center;
   gap: 0.375rem;
   border-radius: 9999px;
-  padding: 0.375rem 0.75rem;
-  color: white;
+  padding: 0.425rem 0.85rem;
+  color: var(--header-ink);
+  background: var(--chip-bg);
+  border: 2px solid var(--ink);
   font-size: 0.875rem;
   font-weight: 700;
-  background: rgba(255, 255, 255, 0.2);
-  font-family: 'Nunito', sans-serif;
-  transition: transform 0.15s ease;
+  box-shadow: 2px 2px 0 var(--ink);
+  transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.1s ease;
 
   &:hover {
-    transform: scale(1.05);
+    background: var(--chip-hover-bg);
   }
+
   &:active {
-    transform: scale(0.95);
+    transform: translate(2px, 2px);
+    box-shadow: 0 0 0 var(--ink);
   }
 }
 
-.reset-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  border-radius: 9999px;
-  padding: 0.375rem 0.75rem;
-  color: white;
-  font-size: 0.875rem;
-  font-weight: 700;
-  background: rgba(255, 255, 255, 0.15);
-  font-family: 'Nunito', sans-serif;
-  transition: transform 0.15s ease;
-
-  &:hover {
-    transform: scale(1.05);
-  }
-  &:active {
-    transform: scale(0.95);
-  }
-}
-
-/* Card Body Layout */
-.card-body {
-  position: relative;
+/* Round Question Prompt Card */
+.prompt-card {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+  padding: 0.85rem 1rem;
+  border-radius: 16px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 rgba(35, 20, 51, 0.35);
 
-  @media (min-width: 1024px) {
+  @media (min-width: 640px) {
     flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.85rem 1.1rem;
+  }
+
+  &.has-question {
+    background: var(--whiteboard);
+    box-shadow: inset 6px 0 0 var(--magenta), 4px 4px 0 rgba(35, 20, 51, 0.35);
+  }
+}
+
+.prompt-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.prompt-question-text {
+  font-family: var(--font-board);
+  font-weight: 800;
+  font-size: clamp(1.02rem, 1.7vw, 1.2rem);
+  line-height: 1.3;
+  color: var(--ink);
+  max-width: 65ch;
+  margin: 0;
+}
+
+.prompt-empty-text {
+  font-family: var(--font-board);
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  color: var(--ink-soft);
+  max-width: 65ch;
+  margin: 0;
+}
+
+.prompt-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  height: 2.55rem;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--paper-muted);
+  border: 2px solid var(--ink);
+  flex-shrink: 0;
+}
+
+.lang-btn {
+  height: 100%;
+  padding: 0 0.6rem;
+  border-radius: 8px;
+  font-family: var(--font-board);
+  font-weight: 800;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+  transition: background-color 0.14s ease, color 0.14s ease;
+
+  &:hover:not(.is-active) {
+    color: var(--ink);
+  }
+
+  &.is-active {
+    background: var(--gold);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1.5px var(--ink);
+  }
+}
+
+.prompt-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 2.55rem;
+  padding: 0 1rem;
+  border-radius: 12px;
+  background: var(--magenta);
+  color: #FFFDF9;
+  border: 2px solid var(--ink);
+  font-family: var(--font-board);
+  font-weight: 800;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-btn);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+
+  @media (min-width: 640px) {
+    flex: 0 0 auto;
+  }
+
+  &:hover:not(:disabled) {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+
+  &:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+}
+
+/* Main Board + Score Pad Split */
+.card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+
+  @media (min-width: 960px) {
+    flex-direction: row;
+    align-items: flex-start;
   }
 }
 
 .board-main-area {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
@@ -684,18 +935,18 @@ $ink: #2B1B3D;
   gap: 0.75rem;
 
   @media (min-width: 640px) {
-    gap: 1rem;
+    gap: 0.9rem;
   }
 }
 
 .grid-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr) auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
 
   @media (min-width: 640px) {
-    gap: 1rem;
+    gap: 0.9rem;
   }
 }
 
@@ -708,37 +959,52 @@ $ink: #2B1B3D;
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 1;
-  border-radius: 1rem;
+  border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0.5rem;
-  transition: transform 0.1s ease;
+  border: 2.5px solid var(--ink);
+  background: var(--whiteboard);
   cursor: default;
   overflow: hidden;
+  transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.1s ease;
+
+  &.card-editable:focus-within {
+    outline: 3px solid var(--magenta);
+    outline-offset: 2px;
+  }
 
   &.card-clickable {
     cursor: pointer;
+    box-shadow: 3px 3px 0 rgba(35, 20, 51, 0.35);
+
+    &:hover {
+      border-color: var(--ink);
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0 var(--ink);
+    }
 
     &:active {
-      transform: scale(0.95);
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--ink);
     }
   }
 }
 
 .card-none {
-  background: $cream;
-  border: 3px solid #D8D2E6;
+  background: var(--whiteboard);
+  box-shadow: inset 0 2px 0 rgba(35, 20, 51, 0.06);
 }
 
 .card-correct {
-  background: #EAFBF3;
-  border: 3px solid $green;
+  background: var(--green-tint);
+  box-shadow: inset 0 0 0 2.5px var(--green);
 }
 
 .card-wrong {
-  background: #FDECEC;
-  border: 3px solid #E5484D;
+  background: var(--red-tint);
+  box-shadow: inset 0 0 0 2.5px var(--red);
 }
 
 .overlay-svg {
@@ -760,34 +1026,30 @@ $ink: #2B1B3D;
   outline: none;
   border: none;
   resize: none;
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-marker);
   font-weight: 700;
   font-size: 16px;
   line-height: 1.25;
-  color: $ink;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  color: var(--ink);
 
-  /* Custom subtle scrollbar */
   scrollbar-width: thin;
-  scrollbar-color: rgba(43, 27, 61, 0.2) transparent;
+  scrollbar-color: rgba(35, 20, 51, 0.2) transparent;
 
   &::-webkit-scrollbar {
     width: 4px;
   }
+
   &::-webkit-scrollbar-thumb {
-    background: rgba(43, 27, 61, 0.2);
+    background: rgba(35, 20, 51, 0.2);
     border-radius: 4px;
   }
 
   &::placeholder {
-    color: #B7ADC9;
-    font-weight: 500;
+    color: #9A8EAD;
+    font-weight: 600;
   }
 }
 
-/* Submitted Full Word View Box */
 .submitted-word-display {
   position: relative;
   z-index: 10;
@@ -797,63 +1059,62 @@ $ink: #2B1B3D;
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-marker);
   font-weight: 700;
-  font-size: clamp(11px, 1.4vw, 15px);
-  line-height: 1.2;
-  color: $ink;
+  font-size: clamp(13px, 1.55vw, 17px);
+  line-height: 1.22;
+  color: var(--ink);
   word-break: break-word;
   overflow-wrap: break-word;
   overflow-y: auto;
   padding: 0.25rem;
   user-select: none;
 
-  /* Custom subtle scrollbar */
   scrollbar-width: thin;
-  scrollbar-color: rgba(43, 27, 61, 0.2) transparent;
+  scrollbar-color: rgba(35, 20, 51, 0.2) transparent;
 
   &::-webkit-scrollbar {
     width: 4px;
   }
+
   &::-webkit-scrollbar-thumb {
-    background: rgba(43, 27, 61, 0.2);
+    background: rgba(35, 20, 51, 0.2);
     border-radius: 4px;
   }
 }
 
 .star-badge {
   position: absolute;
-  top: -0.5rem;
-  right: -0.5rem;
-  width: 2.25rem;
-  height: 2.25rem;
+  top: -0.45rem;
+  right: -0.45rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: 9999px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: $orange;
-  border: 2px solid #C9791A;
+  background: var(--gold);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
   pointer-events: none;
   z-index: 15;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
-/* Pills & Badges */
+/* Row & Column Bingo Pins */
 .row-pill-wrapper {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-left: 0.25rem;
 }
 
 .col-points-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr) auto;
-  gap: 0.75rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 0.65rem;
   margin-top: 0.75rem;
 
   @media (min-width: 640px) {
-    gap: 1rem;
+    gap: 0.9rem;
   }
 }
 
@@ -866,11 +1127,10 @@ $ink: #2B1B3D;
   width: 2.25rem;
 
   @media (min-width: 640px) {
-    width: 2.75rem;
+    width: 2.65rem;
   }
 }
 
-/* Clean circular badges matching physical board template */
 .point-pill {
   width: 2.25rem;
   height: 2.25rem;
@@ -878,35 +1138,52 @@ $ink: #2B1B3D;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 900;
-  font-family: 'Baloo 2', sans-serif;
-  font-size: 16px;
-  box-shadow: none;
+  font-family: var(--font-board);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-size: 1rem;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
   user-select: none;
-  transition: background 0.3s ease, color 0.3s ease;
-  border: 3px solid #2B1B3D;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 
   @media (min-width: 640px) {
-    width: 2.75rem;
-    height: 2.75rem;
-    font-size: 18px;
+    width: 2.65rem;
+    height: 2.65rem;
+    font-size: 1.1rem;
+  }
+
+  &.pin-complete {
+    background: var(--gold);
+    box-shadow: 2.5px 2.5px 0 var(--ink);
+    transform: translate(-1px, -1px);
   }
 }
 
-/* Sidebar Scoring */
+/* Clipped Paper Score Sheet */
 .sidebar-scoring {
   width: 100%;
-  border-radius: 1rem;
+  border-radius: 18px;
   padding: 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  background: rgba(0, 0, 0, 0.1);
-  border: 2px solid rgba(0, 0, 0, 0.1);
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 rgba(35, 20, 51, 0.35);
 
-  @media (min-width: 1024px) {
-    width: 14rem;
+  @media (min-width: 960px) {
+    width: 15.5rem;
+    flex-shrink: 0;
   }
+}
+
+.score-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .score-row {
@@ -914,171 +1191,199 @@ $ink: #2B1B3D;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  width: 100%;
 }
 
 .score-label-group {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: 0.5rem;
 }
 
-.icon-circle {
+.icon-stamp {
   width: 1.75rem;
   height: 1.75rem;
   border-radius: 9999px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  border: 2px solid var(--ink);
+  flex-shrink: 0;
+
+  &.stamp-circle {
+    background: var(--green);
+  }
+
+  &.stamp-star {
+    background: var(--gold);
+  }
+
+  &.stamp-bingo {
+    background: var(--magenta);
+  }
 }
 
-.icon-star-center {
-  display: block;
-  margin: auto;
-}
-
-.custom-circle-icon {
-  width: 16px;
-  height: 16px;
+.score-name {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .score-box {
-  flex: 1;
-  height: 2.25rem;
-  border-radius: 0.5rem;
-  display: flex;
+  min-width: 2.75rem;
+  height: 2rem;
+  padding: 0 0.5rem;
+  border-radius: 8px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-weight: 900;
-  background: $cream;
-  color: $ink;
-  font-family: 'Baloo 2', sans-serif;
-  font-size: 18px;
+  background: var(--whiteboard);
+  border: 2px solid var(--ink);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.05rem;
+  color: var(--ink);
 }
 
-.divider {
-  height: 1px;
+.pad-rule {
+  height: 2px;
   width: 100%;
-  margin: 0.25rem 0;
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(35, 20, 51, 0.16);
 }
 
-.section-label {
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.trophy-label {
+.round-tally-card {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  background: var(--whiteboard);
+  border: 2px solid var(--ink);
+}
+
+.tally-label {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--ink-soft);
 }
 
 .live-score-box {
-  height: 2.75rem;
-  border-radius: 0.75rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 900;
-  background: $cream;
-  color: $ink;
-  font-family: 'Baloo 2', sans-serif;
-  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.6rem;
+  line-height: 1.1;
+  color: var(--ink);
 }
 
 .action-btn {
   height: 2.75rem;
-  margin-top: 0.25rem;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  border-radius: 9999px;
+  gap: 0.45rem;
+  border-radius: 12px;
   padding: 0 1rem;
-  font-weight: 700;
-  color: white;
-  font-size: 0.875rem;
-  font-family: 'Nunito', sans-serif;
-  transition: transform 0.15s ease, background-color 0.15s ease;
+  font-weight: 800;
+  font-size: 0.9375rem;
+  border: 2.5px solid var(--ink);
+  box-shadow: var(--shadow-btn);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
 
   &:hover:not(:disabled) {
-    transform: scale(1.05);
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
   }
+
   &:active:not(:disabled) {
-    transform: scale(0.95);
-  }
-  &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
   }
 }
 
 .submit-btn {
-  background: linear-gradient(135deg, $orange 0%, #E69516 100%);
-  border: none;
-  color: $ink;
-  font-weight: 800;
+  background: var(--gold);
+  color: var(--ink);
 }
 
 .record-btn {
-  background: linear-gradient(135deg, $pink 0%, #C9167F 100%);
+  background: var(--magenta);
+  color: #FFFDF9;
 }
 
-.game-over-btn {
-  background: rgba(255, 255, 255, 0.15);
-  color: white;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  font-weight: 800;
+.game-over-badge {
+  background: var(--paper-muted);
+  color: var(--ink);
+  box-shadow: none;
   cursor: default;
+
+  &:hover {
+    transform: none;
+    box-shadow: none;
+  }
 }
 
 .rounds-history {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
-  margin-top: 0.25rem;
+  gap: 0.35rem;
 }
 
 .round-history-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-radius: 0.5rem;
-  padding: 0.375rem 0.75rem;
-  background: rgba(255, 255, 255, 0.04);
-}
+  border-radius: 8px;
+  padding: 0.35rem 0.65rem;
+  background: var(--paper-muted);
+  border: 1.5px solid transparent;
 
-.round-active {
-  background: rgba(255, 255, 255, 0.12);
+  &.round-current {
+    background: var(--whiteboard);
+    border-color: var(--ink);
+  }
+
+  &.round-recorded {
+    background: var(--whiteboard);
+  }
 }
 
 .round-label {
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-soft);
 }
 
 .round-val {
-  color: white;
-  font-weight: 900;
-  font-family: 'Baloo 2', sans-serif;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.95rem;
+  color: var(--ink);
 }
 
-.final-score-box {
-  height: 3rem;
-  border-radius: 0.75rem;
+.final-score-card {
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-weight: 900;
-  background: $orange;
-  color: $ink;
-  font-family: 'Baloo 2', sans-serif;
-  font-size: 28px;
+  justify-content: space-between;
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  background: var(--gold);
+  border: 2.5px solid var(--ink);
+}
+
+.final-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.final-score-val {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.65rem;
+  line-height: 1;
+  color: var(--ink);
 }
 </style>

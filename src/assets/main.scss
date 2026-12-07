@@ -1,37 +1,26 @@
-// ─── Design Tokens (inlined) ─────────────────────────────────────────────────
-$color-bg: #f5e8d5;
-$color-board-bg: #e8340a;
-$color-card-bg: #fffff8;
-$color-card-border: #d4c8a8;
-$color-card-shadow: rgba(0, 0, 0, 0.25);
-$color-text-primary: #2a1a0a;
-$color-text-placeholder: #b0a088;
-$color-accent-yellow: #f5c842;
-$color-accent-blue: #3ab4f2;
-$color-accent-green: #4ecb71;
-$color-accent-pink: #f27bb0;
-$color-accent-orange: #f5843a;
-$color-strikethrough: #4a4a4a;
-$color-cell-crossed: rgba(74, 74, 74, 0.15);
+:root {
+    --bg-table: #EDE5D4;
+    --ink: #231433;
+    --ink-soft: #5C4D6E;
+    --paper: #F8F3E6;
+    --paper-muted: #ECE4D0;
+    --whiteboard: #FFFDF9;
+    --whiteboard-border: #CFC5DC;
+    --magenta: #E01C8E;
+    --magenta-deep: #B81472;
+    --gold: #F6B91E;
+    --gold-tint: #FFF4CE;
+    --green: #1CA672;
+    --green-tint: #E6F7F0;
+    --red: #DF3B43;
+    --red-tint: #FCEBEC;
+    --font-board: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+    --font-marker: 'Shantell Sans', cursive, sans-serif;
+    --shadow-board: 8px 8px 0 #231433;
+    --shadow-modal: 7px 7px 0 #231433;
+    --shadow-btn: 3px 3px 0 #231433;
+}
 
-// Spacing
-$spacing-xs: 4px;
-$spacing-sm: 8px;
-$spacing-md: 16px;
-$spacing-lg: 24px;
-$spacing-xl: 32px;
-
-// Border radius
-$radius-sm: 8px;
-$radius-md: 12px;
-$radius-lg: 18px;
-$radius-xl: 24px;
-
-// Typography
-$font-hand: 'Caveat', cursive;
-$font-ui: 'Nunito', sans-serif;
-
-// ─── Reset ────────────────────────────────────────────────────────────────────
 *,
 *::before,
 *::after {
@@ -48,9 +37,12 @@ body,
 }
 
 body {
-    font-family: $font-ui;
-    background: $color-bg;
-    color: $color-text-primary;
+    font-family: var(--font-board);
+    background-color: var(--bg-table);
+    background-image: radial-gradient(rgba(35, 20, 51, 0.05) 1px, transparent 1px);
+    background-size: 20px 20px;
+    color: var(--ink);
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
@@ -67,4 +59,20 @@ button {
     border: none;
     background: none;
     padding: 0;
+}
+
+:focus-visible {
+    outline: 3px solid var(--magenta);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted } from 'vue';
 import { Star } from 'lucide-vue-next';
+import { UI_TEXT, type AppLang } from '../config/i18n';
 
 export type CellStatus = 'none' | 'circle' | 'star' | 'wrong';
 
@@ -9,20 +10,25 @@ interface Props {
   word: string;
   currentStatus: CellStatus;
   cellNumber?: number;
+  lang?: AppLang;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  lang: 'id',
+});
 const emit = defineEmits<{
   select: [status: CellStatus];
   close: [];
 }>();
 
-const STATUS_OPTIONS: { id: CellStatus; label: string }[] = [
-  { id: 'none', label: 'Empty' },
-  { id: 'circle', label: 'Circle' },
-  { id: 'star', label: 'Jinx' },
-  { id: 'wrong', label: 'Wrong' },
-];
+const t = computed(() => UI_TEXT[props.lang]);
+
+const statusOptions = computed(() =>
+  (['none', 'circle', 'star', 'wrong'] as CellStatus[]).map(id => ({
+    id,
+    label: t.value.statusLabels[id],
+  }))
+);
 
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape' && props.isOpen) {
@@ -45,15 +51,15 @@ onUnmounted(() => {
       <div class="modal-card" role="dialog" aria-modal="true" @click.stop>
         <div class="modal-header">
           <h3 class="modal-title">
-            {{ cellNumber ? `Card #${cellNumber}` : 'Answer' }}
+            {{ t.squareTitle(cellNumber) }}
           </h3>
           <button
             type="button"
             class="close-btn"
-            aria-label="Close"
+            :aria-label="t.closeAria"
             @click="emit('close')"
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
               <line x1="3" y1="3" x2="13" y2="13" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
               <line x1="13" y1="3" x2="3" y2="13" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
             </svg>
@@ -62,14 +68,12 @@ onUnmounted(() => {
 
         <div class="answer-preview-box" :class="`preview-${currentStatus}`">
           <span v-if="word.trim()" class="answer-text">{{ word.trim() }}</span>
-          <span v-else class="answer-empty">(Empty)</span>
+          <span v-else class="answer-empty">{{ t.noWordWritten }}</span>
         </div>
-
-        <p class="status-prompt">Choose status</p>
 
         <div class="status-options-grid">
           <button
-            v-for="opt in STATUS_OPTIONS"
+            v-for="opt in statusOptions"
             :key="opt.id"
             type="button"
             class="status-option-btn"
@@ -81,38 +85,38 @@ onUnmounted(() => {
           >
             <span class="status-icon-badge" :class="`badge-${opt.id}`">
               <!-- Empty: dashed circle -->
-              <svg v-if="opt.id === 'none'" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <svg v-if="opt.id === 'none'" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
                 <circle
                   cx="12"
                   cy="12"
                   r="8"
                   fill="none"
-                  stroke="#7E7294"
-                  stroke-width="2.2"
+                  stroke="#5C4D6E"
+                  stroke-width="2.4"
                   stroke-dasharray="4 3"
                   stroke-linecap="round"
                 />
               </svg>
 
               <!-- Green Circle -->
-              <svg v-else-if="opt.id === 'circle'" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <svg v-else-if="opt.id === 'circle'" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
                 <circle
                   cx="12"
                   cy="12"
                   r="8"
                   fill="none"
-                  stroke="#FFFFFF"
+                  stroke="#FFFDF9"
                   stroke-width="3"
                 />
               </svg>
 
               <!-- Star / Jinx -->
-              <Star v-else-if="opt.id === 'star'" :size="20" color="#2B1B3D" fill="#2B1B3D" />
+              <Star v-else-if="opt.id === 'star'" :size="19" color="#231433" fill="#231433" />
 
               <!-- X / Wrong -->
-              <svg v-else width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-                <line x1="6" y1="6" x2="18" y2="18" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" />
-                <line x1="18" y1="6" x2="6" y2="18" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" />
+              <svg v-else width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <line x1="6" y1="6" x2="18" y2="18" stroke="#FFFDF9" stroke-width="3" stroke-linecap="round" />
+                <line x1="18" y1="6" x2="6" y2="18" stroke="#FFFDF9" stroke-width="3" stroke-linecap="round" />
               </svg>
             </span>
 
@@ -127,13 +131,6 @@ onUnmounted(() => {
 </template>
 
 <style lang="scss" scoped>
-$pink: #E01C8E;
-$orange: #F5A623;
-$green: #2FBF88;
-$red: #E5484D;
-$cream: #FBF8F1;
-$ink: #2B1B3D;
-
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -142,20 +139,20 @@ $ink: #2B1B3D;
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgba(15, 8, 28, 0.75);
-  backdrop-filter: blur(5px);
+  background: rgba(35, 20, 51, 0.72);
+  backdrop-filter: blur(4px);
 }
 
 .modal-card {
   width: 100%;
   max-width: 26rem;
-  border-radius: 1.5rem;
+  border-radius: 22px;
   padding: 1.35rem;
-  background: $cream;
-  border: 4px solid $pink;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-  color: $ink;
-  font-family: 'Nunito', sans-serif;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  box-shadow: var(--shadow-modal);
+  color: var(--ink);
+  font-family: var(--font-board);
 }
 
 .modal-header {
@@ -167,10 +164,10 @@ $ink: #2B1B3D;
 }
 
 .modal-title {
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-board);
   font-weight: 800;
   font-size: 1.25rem;
-  color: $ink;
+  color: var(--ink);
   margin: 0;
 }
 
@@ -181,14 +178,14 @@ $ink: #2B1B3D;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #EFEAE1;
-  color: #5C4E6B;
+  background: var(--paper-muted);
+  color: var(--ink);
+  border: 2px solid var(--ink);
   cursor: pointer;
-  transition: transform 0.15s ease, background 0.15s ease;
+  transition: transform 0.1s ease, background-color 0.15s ease;
 
   &:hover {
-    background: #E5DFD3;
-    transform: scale(1.06);
+    background: var(--whiteboard);
   }
 
   &:active {
@@ -198,59 +195,50 @@ $ink: #2B1B3D;
 
 .answer-preview-box {
   width: 100%;
-  min-height: 4.5rem;
+  min-height: 4.75rem;
   max-height: 10rem;
   overflow-y: auto;
-  border-radius: 1rem;
-  padding: 0.875rem 1rem;
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
   margin-bottom: 1rem;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-family: 'Baloo 2', sans-serif;
-  font-weight: 800;
-  font-size: clamp(1.25rem, 3vw, 1.6rem);
   line-height: 1.25;
   word-break: break-word;
   overflow-wrap: break-word;
-  border: 3px solid #D8D2E6;
-  background: #FFFFFF;
+  border: 2.5px solid var(--ink);
+  background: var(--whiteboard);
 
   &.preview-circle {
-    background: #EAFBF3;
-    border-color: $green;
+    background: var(--green-tint);
+    box-shadow: inset 0 0 0 2px var(--green);
   }
 
   &.preview-star {
-    background: #FFF5E0;
-    border-color: $orange;
+    background: var(--gold-tint);
+    box-shadow: inset 0 0 0 2px var(--gold);
   }
 
   &.preview-wrong {
-    background: #FDECEC;
-    border-color: $red;
+    background: var(--red-tint);
+    box-shadow: inset 0 0 0 2px var(--red);
   }
 }
 
 .answer-text {
-  color: $ink;
+  font-family: var(--font-marker);
+  font-weight: 700;
+  font-size: clamp(1.25rem, 3vw, 1.6rem);
+  color: var(--ink);
 }
 
 .answer-empty {
-  color: #9C8FB3;
-  font-weight: 700;
-  font-size: 1.1rem;
-}
-
-.status-prompt {
-  font-size: 0.8125rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #6B5D7D;
-  margin: 0 0 0.625rem 0;
-  text-align: center;
+  font-family: var(--font-board);
+  color: var(--ink-soft);
+  font-weight: 600;
+  font-size: 1rem;
 }
 
 .status-options-grid {
@@ -267,106 +255,106 @@ $ink: #2B1B3D;
   justify-content: center;
   gap: 0.4rem;
   padding: 0.75rem 0.35rem;
-  border-radius: 1rem;
-  background: #FFFFFF;
-  border: 2.5px solid #E2DCEB;
+  border-radius: 14px;
+  background: var(--whiteboard);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
   cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.14s ease;
 
   &:hover {
-    transform: translateY(-2px);
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 var(--ink);
   }
 
   &:active {
-    transform: scale(0.95);
+    transform: translate(2px, 2px);
+    box-shadow: 0 0 0 var(--ink);
   }
 
   &.option-none {
     &:hover,
     &.is-selected {
-      background: #EFEAE1;
-      border-color: #8E82A6;
+      background: var(--paper-muted);
     }
   }
 
   &.option-circle {
     &:hover,
     &.is-selected {
-      background: #EAFBF3;
-      border-color: $green;
+      background: var(--green-tint);
     }
   }
 
   &.option-star {
     &:hover,
     &.is-selected {
-      background: #FFF5E0;
-      border-color: $orange;
+      background: var(--gold-tint);
     }
   }
 
   &.option-wrong {
     &:hover,
     &.is-selected {
-      background: #FDECEC;
-      border-color: $red;
+      background: var(--red-tint);
     }
   }
 
   &.is-selected {
-    box-shadow: 0 4px 12px rgba(43, 27, 61, 0.14);
+    outline: 2.5px solid var(--magenta);
+    outline-offset: 1px;
   }
 }
 
 .status-icon-badge {
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.4rem;
+  height: 2.4rem;
   border-radius: 9999px;
   display: flex;
   align-items: center;
   justify-content: center;
+  border: 2px solid var(--ink);
 
   &.badge-none {
-    background: #F4F1F8;
-    border: 2px solid #D8D2E6;
+    background: var(--paper);
   }
 
   &.badge-circle {
-    background: $green;
+    background: var(--green);
   }
 
   &.badge-star {
-    background: $orange;
+    background: var(--gold);
   }
 
   &.badge-wrong {
-    background: $red;
+    background: var(--red);
   }
 }
 
 .status-label {
-  font-family: 'Nunito', sans-serif;
-  font-weight: 800;
+  font-family: var(--font-board);
+  font-weight: 700;
   font-size: 0.8125rem;
-  color: $ink;
+  color: var(--ink);
 }
 
 .selected-dot {
   position: absolute;
-  top: 0.375rem;
-  right: 0.375rem;
+  top: 0.35rem;
+  right: 0.35rem;
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 9999px;
-  background: $pink;
+  background: var(--magenta);
 }
 
 .modal-fade-enter-active,
 .modal-fade-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity 0.18s ease;
 
   .modal-card {
-    transition: transform 0.2s ease;
+    transition: transform 0.18s ease;
   }
 }
 
@@ -375,7 +363,7 @@ $ink: #2B1B3D;
   opacity: 0;
 
   .modal-card {
-    transform: scale(0.9);
+    transform: scale(0.94);
   }
 }
 </style>

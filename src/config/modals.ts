@@ -1,17 +1,14 @@
 import type { Component } from 'vue';
-import { Send, RotateCcw, Check, Palette } from 'lucide-vue-next';
+import { Lock, RotateCcw, Check, Palette } from 'lucide-vue-next';
+import type { AppLang } from './i18n';
 
 export interface ModalConfig {
   title: string;
   message: string;
-  confirmText?: string;
-  icon?: Component;
-  iconBg?: string;
-  iconColor?: string;
-  confirmBtnBg?: string;
-  confirmBtnColor?: string;
-  cancelBtnBg?: string;
-  cancelBtnColor?: string;
+  confirmText: string;
+  cancelText?: string;
+  icon: Component;
+  variant?: 'primary' | 'danger';
 }
 
 export interface AppModalsConfig {
@@ -21,51 +18,97 @@ export interface AppModalsConfig {
   colorSelect: ModalConfig;
 }
 
-export const MODAL_CONFIGS: AppModalsConfig = {
-  submit: {
-    title: 'Submit Answers?',
-    message: 'Submitting will lock your word answers and enable marking.',
-    confirmText: 'Submit & Lock Words',
-    icon: Send,
-    iconBg: '#FCE6F3',
-    iconColor: '#E01C8E',
-    confirmBtnBg: 'linear-gradient(135deg, #E01C8E 0%, #C9167F 100%)',
-    confirmBtnColor: '#FFFFFF',
-    cancelBtnBg: '#EFEAE1',
-    cancelBtnColor: '#5C4E6B',
-  },
-  reset: {
-    title: 'Reset Game?',
-    message: 'Are you sure you want to reset all words, marks, and round scores? You will be prompted to pick your board color.',
-    confirmText: 'Reset All',
-    icon: RotateCcw,
-    iconBg: '#FDECEC',
-    iconColor: '#E5484D',
-    confirmBtnBg: 'linear-gradient(135deg, #E5484D 0%, #C92A2E 100%)',
-    confirmBtnColor: '#FFFFFF',
-    cancelBtnBg: '#EFEAE1',
-    cancelBtnColor: '#5C4E6B',
-  },
-  nextRound: (roundNum: number, currentScore: number) => ({
-    title: `Record Round ${roundNum}?`,
-    message: `Save current round score of ${currentScore} points and proceed to the next round?`,
-    confirmText: 'Record & Next',
-    icon: Check,
-    iconBg: '#FCE6F3',
-    iconColor: '#E01C8E',
-    confirmBtnBg: 'linear-gradient(135deg, #E01C8E 0%, #C9167F 100%)',
-    confirmBtnColor: '#FFFFFF',
-    cancelBtnBg: '#EFEAE1',
-    cancelBtnColor: '#5C4E6B',
-  }),
-  colorSelect: {
-    title: 'Select Player Board',
-    message: 'Choose your board color for this game:',
-    confirmText: 'Start Game',
-    icon: Palette,
-    iconBg: '#FCE6F3',
-    iconColor: '#E01C8E',
-    confirmBtnBg: 'linear-gradient(135deg, #E01C8E 0%, #C9167F 100%)',
-    confirmBtnColor: '#FFFFFF',
-  },
-};
+export function getModalConfigs(lang: AppLang): AppModalsConfig {
+  if (lang === 'id') {
+    return {
+      submit: {
+        title: 'Kunci 9 jawabanmu?',
+        message: 'Setelah dikunci, ketuk kotak mana pun di papan untuk menandai lingkaran, jinx, atau salah.',
+        confirmText: 'Kunci jawaban',
+        cancelText: 'Masih menulis',
+        icon: Lock,
+        variant: 'primary',
+      },
+      reset: {
+        title: 'Mulai permainan baru?',
+        message: 'Menghapus skor ketiga ronde dan memilih ulang warna papan permainan.',
+        confirmText: 'Main baru',
+        cancelText: 'Kembali',
+        icon: RotateCcw,
+        variant: 'danger',
+      },
+      nextRound: (roundNum: number, currentScore: number) => {
+        if (roundNum >= 3) {
+          return {
+            title: 'Selesaikan ronde 3?',
+            message: `Menyimpan ${currentScore} poin untuk ronde terakhir dan menghitung total skormu.`,
+            confirmText: 'Selesaikan game',
+            cancelText: 'Belum',
+            icon: Check,
+            variant: 'primary',
+          };
+        }
+        return {
+          title: `Simpan ronde ${roundNum}?`,
+          message: `Menyimpan ${currentScore} poin untuk ronde ${roundNum} serta mereset pertanyaan dan papan untuk ronde ${roundNum + 1}.`,
+          confirmText: `Simpan ronde ${roundNum}`,
+          cancelText: 'Belum',
+          icon: Check,
+          variant: 'primary',
+        };
+      },
+      colorSelect: {
+        title: 'Pilih papan permainan',
+        message: 'Pilih salah satu dari enam warna papan untuk bermain.',
+        confirmText: 'Pakai papan ini',
+        icon: Palette,
+      },
+    };
+  }
+
+  return {
+    submit: {
+      title: 'Lock your 9 clues?',
+      message: 'Once locked, tap any square on your board to mark circles, jinxes, or misses.',
+      confirmText: 'Lock clues',
+      cancelText: 'Keep writing',
+      icon: Lock,
+      variant: 'primary',
+    },
+    reset: {
+      title: 'Start a new game?',
+      message: 'Clears all three rounds and lets you pick a fresh player board.',
+      confirmText: 'Start new game',
+      cancelText: 'Back to board',
+      icon: RotateCcw,
+      variant: 'danger',
+    },
+    nextRound: (roundNum: number, currentScore: number) => {
+      const unit = currentScore === 1 ? 'point' : 'points';
+      if (roundNum >= 3) {
+        return {
+          title: 'Finish round 3?',
+          message: `Records ${currentScore} ${unit} for the final round and tallies your total score.`,
+          confirmText: 'Finish game',
+          cancelText: 'Not yet',
+          icon: Check,
+          variant: 'primary',
+        };
+      }
+      return {
+        title: `Save round ${roundNum}?`,
+        message: `Records ${currentScore} ${unit} for round ${roundNum} and resets the question and whiteboard for round ${roundNum + 1}.`,
+        confirmText: `Save round ${roundNum}`,
+        cancelText: 'Not yet',
+        icon: Check,
+        variant: 'primary',
+      };
+    },
+    colorSelect: {
+      title: 'Pick your player board',
+      message: 'Choose one of the six board colors to play with.',
+      confirmText: 'Use this board',
+      icon: Palette,
+    },
+  };
+}

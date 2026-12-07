@@ -1,32 +1,31 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { Palette, Check } from 'lucide-vue-next';
-import { THEMES, type ThemeOption } from '../config/themes';
-import { MODAL_CONFIGS } from '../config/modals';
+import { THEMES } from '../config/themes';
+import { getModalConfigs } from '../config/modals';
+import type { AppLang } from '../config/i18n';
 
 interface Props {
   isOpen: boolean;
   selectedThemeId: string;
+  lang?: AppLang;
 }
 
-defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  lang: 'id',
+});
 const emit = defineEmits(['select', 'confirm', 'close']);
 
-const modalCfg = MODAL_CONFIGS.colorSelect;
+const modalCfg = computed(() => getModalConfigs(props.lang).colorSelect);
 </script>
 
 <template>
   <transition name="modal-fade">
     <div v-if="isOpen" class="modal-backdrop" @click="emit('close')">
-      <div class="modal-card" @click.stop>
+      <div class="modal-card" role="dialog" aria-modal="true" @click.stop>
         <div class="modal-header">
-          <div
-            class="modal-icon"
-            :style="{
-              background: modalCfg.iconBg,
-              color: modalCfg.iconColor
-            }"
-          >
-            <component :is="modalCfg.icon || Palette" :size="24" />
+          <div class="modal-icon">
+            <component :is="modalCfg.icon || Palette" :size="20" />
           </div>
           <h3 class="modal-title">{{ modalCfg.title }}</h3>
         </div>
@@ -37,35 +36,34 @@ const modalCfg = MODAL_CONFIGS.colorSelect;
           <button
             v-for="t in THEMES"
             :key="t.id"
+            type="button"
             class="color-option-btn"
             :class="{ 'color-selected': selectedThemeId === t.id }"
-            :style="{ background: t.gradient, borderColor: t.border }"
+            :style="{
+              backgroundColor: t.surface,
+              backgroundImage: `radial-gradient(${t.dots} 1.5px, transparent 1.5px)`,
+              color: t.headerInk,
+            }"
             @click="emit('select', t)"
           >
-            <div class="color-preview-inner">
-              <div class="mini-grid">
-                <div class="mini-cell" />
-                <div class="mini-cell" />
-                <div class="mini-cell" />
-                <div class="mini-cell" />
-              </div>
+            <div class="mini-grid" aria-hidden="true">
+              <div v-for="n in 9" :key="n" class="mini-cell" />
             </div>
-            <div v-if="selectedThemeId === t.id" class="check-badge" :style="{ background: '#E01C8E' }">
-              <Check :size="14" color="white" />
+            <span class="color-name">{{ t.labels[lang] }}</span>
+
+            <div v-if="selectedThemeId === t.id" class="check-badge" aria-hidden="true">
+              <Check :size="13" color="#FFFDF9" />
             </div>
           </button>
         </div>
 
         <div class="modal-actions">
           <button
-            class="btn btn-confirm"
-            :style="{
-              background: modalCfg.confirmBtnBg,
-              color: modalCfg.confirmBtnColor
-            }"
+            type="button"
+            class="btn-confirm"
             @click="emit('confirm')"
           >
-            {{ modalCfg.confirmText || 'Start Game' }}
+            {{ modalCfg.confirmText }}
           </button>
         </div>
       </div>
@@ -74,10 +72,6 @@ const modalCfg = MODAL_CONFIGS.colorSelect;
 </template>
 
 <style lang="scss" scoped>
-$pink: #E01C8E;
-$cream: #FBF8F1;
-$ink: #2B1B3D;
-
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -86,20 +80,20 @@ $ink: #2B1B3D;
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgba(15, 8, 28, 0.75);
-  backdrop-filter: blur(5px);
+  background: rgba(35, 20, 51, 0.72);
+  backdrop-filter: blur(4px);
 }
 
 .modal-card {
   width: 100%;
   max-width: 28rem;
-  border-radius: 1.5rem;
+  border-radius: 22px;
   padding: 1.5rem;
-  background: #FBF8F1;
-  border: 4px solid $pink;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-  color: $ink;
-  font-family: 'Nunito', sans-serif;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  box-shadow: var(--shadow-modal);
+  color: var(--ink);
+  font-family: var(--font-board);
 }
 
 .modal-header {
@@ -110,135 +104,145 @@ $ink: #2B1B3D;
 }
 
 .modal-icon {
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.35rem;
+  height: 2.35rem;
   border-radius: 9999px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: #FCE6F3;
-  color: $pink;
+  color: var(--magenta);
+  border: 2px solid var(--ink);
   flex-shrink: 0;
 }
 
 .modal-title {
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-board);
   font-weight: 800;
-  font-size: 1.35rem;
-  color: $ink;
+  font-size: 1.3rem;
+  color: var(--ink);
   margin: 0;
 }
 
 .modal-message {
   font-size: 0.9375rem;
-  color: #4A3E56;
-  margin: 0 0 1.25rem 0;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  margin: 0 0 1.15rem 0;
 }
 
 .color-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.875rem;
-  margin-bottom: 1.5rem;
+  gap: 0.75rem;
+  margin-bottom: 1.35rem;
 }
 
 .color-option-btn {
   position: relative;
-  border-radius: 1rem;
-  padding: 0.875rem;
-  border: 4px solid;
+  border-radius: 14px;
+  padding: 0.75rem 0.5rem;
+  border: 2.5px solid var(--ink);
+  background-size: 10px 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   cursor: pointer;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
 
   &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+
+  &:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
   }
 
   &.color-selected {
-    transform: scale(1.03);
-    box-shadow: 0 0 0 4px rgba(224, 28, 142, 0.5), 0 8px 20px rgba(0, 0, 0, 0.35);
+    outline: 3px solid var(--magenta);
+    outline-offset: 2px;
   }
-}
-
-.color-preview-inner {
-  width: 100%;
-  height: 3.5rem;
-  border-radius: 0.5rem;
-  background: rgba(255, 255, 255, 0.2);
-  padding: 0.375rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .mini-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.25rem;
-  width: 2.5rem;
-  height: 2.5rem;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  width: 2.35rem;
+  height: 2.35rem;
+  padding: 3px;
+  border-radius: 7px;
+  background: rgba(255, 253, 249, 0.25);
+  border: 1.5px solid rgba(35, 20, 51, 0.45);
 }
 
 .mini-cell {
-  background: $cream;
-  border-radius: 0.25rem;
+  background: var(--whiteboard);
+  border-radius: 2px;
+}
+
+.color-name {
+  font-family: var(--font-board);
+  font-weight: 800;
+  font-size: 0.85rem;
+  line-height: 1;
 }
 
 .check-badge {
   position: absolute;
-  top: -0.5rem;
-  right: -0.5rem;
-  width: 1.5rem;
-  height: 1.5rem;
+  top: -0.45rem;
+  right: -0.45rem;
+  width: 1.45rem;
+  height: 1.45rem;
   border-radius: 9999px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+  background: var(--magenta);
+  border: 2px solid var(--ink);
 }
 
 .modal-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
 }
 
 .btn-confirm {
   width: 100%;
-  border: none;
-  border-radius: 9999px;
-  padding: 0.75rem 1.5rem;
-  font-family: 'Nunito', sans-serif;
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  padding: 0.75rem 1.25rem;
+  font-family: var(--font-board);
   font-weight: 800;
   font-size: 1rem;
-  background: linear-gradient(135deg, $pink 0%, #C9167F 100%);
-  color: white;
+  background: var(--magenta);
+  color: #FFFDF9;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(224, 28, 142, 0.35);
-  transition: transform 0.15s ease;
+  box-shadow: var(--shadow-btn);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
 
   &:hover {
-    transform: scale(1.02);
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
   }
 
   &:active {
-    transform: scale(0.98);
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
   }
 }
 
 .modal-fade-enter-active,
 .modal-fade-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity 0.18s ease;
 
   .modal-card {
-    transition: transform 0.2s ease;
+    transition: transform 0.18s ease;
   }
 }
 
@@ -247,7 +251,7 @@ $ink: #2B1B3D;
   opacity: 0;
 
   .modal-card {
-    transform: scale(0.9);
+    transform: scale(0.94);
   }
 }
 </style>

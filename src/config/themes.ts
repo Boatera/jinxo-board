@@ -1,45 +1,83 @@
 export interface ThemeOption {
   id: string;
   name: string;
-  gradient: string;
-  border: string;
+  labels: {
+    id: string;
+    en: string;
+  };
+  surface: string;
+  dots: string;
+  trim: string;
+  headerInk: string;
+  chipBg: string;
+  chipHoverBg: string;
 }
 
 export const THEMES: ThemeOption[] = [
   {
     id: 'green',
     name: 'Green',
-    gradient: 'linear-gradient(155deg, #2E9B5F 0%, #1E6B40 100%)',
-    border: '#1E6B40',
+    labels: { id: 'Hijau', en: 'Green' },
+    surface: '#1D8456',
+    dots: 'rgba(255, 255, 255, 0.08)',
+    trim: '#95E5B8',
+    headerInk: '#FFFDF9',
+    chipBg: 'rgba(35, 20, 51, 0.34)',
+    chipHoverBg: 'rgba(35, 20, 51, 0.52)',
   },
   {
     id: 'red',
     name: 'Red',
-    gradient: 'linear-gradient(155deg, #E53935 0%, #B71C1C 100%)',
-    border: '#B71C1C',
+    labels: { id: 'Merah', en: 'Red' },
+    surface: '#C72C41',
+    dots: 'rgba(255, 255, 255, 0.08)',
+    trim: '#F6B91E',
+    headerInk: '#FFFDF9',
+    chipBg: 'rgba(35, 20, 51, 0.36)',
+    chipHoverBg: 'rgba(35, 20, 51, 0.54)',
   },
   {
     id: 'purple',
     name: 'Purple',
-    gradient: 'linear-gradient(155deg, #7B1FA2 0%, #4A148C 100%)',
-    border: '#E01C8E',
+    labels: { id: 'Ungu', en: 'Purple' },
+    surface: '#5B1E8A',
+    dots: 'rgba(255, 255, 255, 0.08)',
+    trim: '#E01C8E',
+    headerInk: '#FFFDF9',
+    chipBg: 'rgba(35, 20, 51, 0.42)',
+    chipHoverBg: 'rgba(35, 20, 51, 0.62)',
   },
   {
     id: 'yellow',
     name: 'Yellow',
-    gradient: 'linear-gradient(155deg, #FBC02D 0%, #F57F17 100%)',
-    border: '#F57F17',
+    labels: { id: 'Kuning', en: 'Yellow' },
+    surface: '#F4B924',
+    dots: 'rgba(35, 20, 51, 0.07)',
+    trim: '#E01C8E',
+    headerInk: '#231433',
+    chipBg: 'rgba(255, 253, 249, 0.72)',
+    chipHoverBg: 'rgba(255, 253, 249, 0.92)',
   },
   {
     id: 'blue',
     name: 'Blue',
-    gradient: 'linear-gradient(155deg, #00A3DA 0%, #0077B6 100%)',
-    border: '#1E2974',
+    labels: { id: 'Biru', en: 'Blue' },
+    surface: '#1174B8',
+    dots: 'rgba(255, 255, 255, 0.08)',
+    trim: '#7BD5F5',
+    headerInk: '#FFFDF9',
+    chipBg: 'rgba(35, 20, 51, 0.34)',
+    chipHoverBg: 'rgba(35, 20, 51, 0.52)',
   },
   {
     id: 'grey',
     name: 'Grey',
-    gradient: 'linear-gradient(155deg, #78909C 0%, #37474F 100%)',
-    border: '#263238',
+    labels: { id: 'Abu-abu', en: 'Grey' },
+    surface: '#495867',
+    dots: 'rgba(255, 255, 255, 0.07)',
+    trim: '#C7D3DD',
+    headerInk: '#FFFDF9',
+    chipBg: 'rgba(35, 20, 51, 0.38)',
+    chipHoverBg: 'rgba(35, 20, 51, 0.56)',
   },
 ];

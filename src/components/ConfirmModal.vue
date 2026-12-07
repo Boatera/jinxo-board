@@ -10,15 +10,9 @@ interface Props {
   cancelText?: string;
   variant?: 'primary' | 'danger';
   icon?: Component;
-  iconBg?: string;
-  iconColor?: string;
-  confirmBtnBg?: string;
-  confirmBtnColor?: string;
-  cancelBtnBg?: string;
-  cancelBtnColor?: string;
 }
 
-const props = withDefaults(defineProps<Props>(), {
+withDefaults(defineProps<Props>(), {
   confirmText: 'Confirm',
   cancelText: 'Cancel',
   variant: 'primary',
@@ -30,17 +24,13 @@ const emit = defineEmits(['confirm', 'cancel']);
 <template>
   <transition name="modal-fade">
     <div v-if="isOpen" class="modal-backdrop" @click="emit('cancel')">
-      <div class="modal-card" @click.stop>
+      <div class="modal-card" role="dialog" aria-modal="true" @click.stop>
         <div class="modal-header">
           <div
             class="modal-icon"
             :class="variant === 'danger' ? 'icon-danger' : 'icon-primary'"
-            :style="{
-              background: iconBg,
-              color: iconColor
-            }"
           >
-            <component :is="icon || HelpCircle" :size="24" />
+            <component :is="icon || HelpCircle" :size="20" />
           </div>
           <h3 class="modal-title">{{ title }}</h3>
         </div>
@@ -49,22 +39,16 @@ const emit = defineEmits(['confirm', 'cancel']);
 
         <div class="modal-actions">
           <button
+            type="button"
             class="btn btn-cancel"
-            :style="{
-              background: cancelBtnBg,
-              color: cancelBtnColor
-            }"
             @click="emit('cancel')"
           >
             {{ cancelText }}
           </button>
           <button
+            type="button"
             class="btn"
             :class="variant === 'danger' ? 'btn-danger' : 'btn-primary'"
-            :style="{
-              background: confirmBtnBg,
-              color: confirmBtnColor
-            }"
             @click="emit('confirm')"
           >
             {{ confirmText }}
@@ -76,10 +60,6 @@ const emit = defineEmits(['confirm', 'cancel']);
 </template>
 
 <style lang="scss" scoped>
-$pink: #E01C8E;
-$cream: #FBF8F1;
-$ink: #2B1B3D;
-
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -88,20 +68,20 @@ $ink: #2B1B3D;
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgba(15, 8, 28, 0.75);
-  backdrop-filter: blur(5px);
+  background: rgba(35, 20, 51, 0.72);
+  backdrop-filter: blur(4px);
 }
 
 .modal-card {
   width: 100%;
-  max-width: 24rem;
-  border-radius: 1.5rem;
+  max-width: 24.5rem;
+  border-radius: 22px;
   padding: 1.5rem;
-  background: #FBF8F1;
-  border: 4px solid $pink;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-  color: $ink;
-  font-family: 'Nunito', sans-serif;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  box-shadow: var(--shadow-modal);
+  color: var(--ink);
+  font-family: var(--font-board);
 }
 
 .modal-header {
@@ -112,93 +92,96 @@ $ink: #2B1B3D;
 }
 
 .modal-icon {
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.35rem;
+  height: 2.35rem;
   border-radius: 9999px;
   display: flex;
   align-items: center;
   justify-content: center;
+  border: 2px solid var(--ink);
   flex-shrink: 0;
 }
 
 .icon-primary {
   background: #FCE6F3;
-  color: $pink;
+  color: var(--magenta);
 }
 
 .icon-danger {
-  background: #FDECEC;
-  color: #E5484D;
+  background: var(--red-tint);
+  color: var(--red);
 }
 
 .modal-title {
-  font-family: 'Baloo 2', sans-serif;
+  font-family: var(--font-board);
   font-weight: 800;
   font-size: 1.25rem;
-  color: $ink;
+  color: var(--ink);
   margin: 0;
 }
 
 .modal-message {
   font-size: 0.9375rem;
-  color: #4A3E56;
-  line-height: 1.4;
-  margin: 0 0 1.5rem 0;
+  color: var(--ink-soft);
+  line-height: 1.45;
+  max-width: 60ch;
+  margin: 0 0 1.4rem 0;
 }
 
 .modal-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 
 .btn {
-  border: none;
-  border-radius: 9999px;
-  padding: 0.625rem 1.25rem;
-  font-family: 'Nunito', sans-serif;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 0.6rem 1.15rem;
+  font-family: var(--font-board);
   font-weight: 800;
   font-size: 0.9375rem;
   cursor: pointer;
-  transition: transform 0.15s ease, background 0.2s ease;
+  box-shadow: var(--shadow-btn);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
 
   &:hover {
-    transform: scale(1.03);
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
   }
 
   &:active {
-    transform: scale(0.97);
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
   }
 }
 
 .btn-cancel {
-  background: #EFEAE1;
-  color: #5C4E6B;
+  background: var(--paper-muted);
+  color: var(--ink);
 
   &:hover {
-    background: #E5DFD3;
+    background: var(--whiteboard);
   }
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, $pink 0%, #C9167F 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(224, 28, 142, 0.35);
+  background: var(--magenta);
+  color: #FFFDF9;
 }
 
 .btn-danger {
-  background: linear-gradient(135deg, #E5484D 0%, #C92A2E 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(229, 72, 77, 0.35);
+  background: var(--red);
+  color: #FFFDF9;
 }
 
 .modal-fade-enter-active,
 .modal-fade-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity 0.18s ease;
 
   .modal-card {
-    transition: transform 0.2s ease;
+    transition: transform 0.18s ease;
   }
 }
 
@@ -207,7 +190,7 @@ $ink: #2B1B3D;
   opacity: 0;
 
   .modal-card {
-    transform: scale(0.9);
+    transform: scale(0.94);
   }
 }
 </style>
