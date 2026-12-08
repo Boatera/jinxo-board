@@ -49,9 +49,9 @@ export function getModalConfigs(lang: AppLang): AppModalsConfig {
           };
         }
         return {
-          title: `Simpan ronde ${roundNum}?`,
-          message: `Menyimpan ${currentScore} poin untuk ronde ${roundNum} serta mereset pertanyaan dan papan untuk ronde ${roundNum + 1}.`,
-          confirmText: `Simpan ronde ${roundNum}`,
+          title: `Selesaikan ronde ${roundNum}?`,
+          message: `Menyimpan ${currentScore} poin untuk ronde ${roundNum} serta mereset topik dan papan untuk ronde ${roundNum + 1}.`,
+          confirmText: `Selesaikan ronde ${roundNum}`,
           cancelText: 'Belum',
           icon: Check,
           variant: 'primary',
@@ -68,9 +68,9 @@ export function getModalConfigs(lang: AppLang): AppModalsConfig {
 
   return {
     submit: {
-      title: 'Lock your 9 clues?',
+      title: 'Lock your 9 answers?',
       message: 'Once locked, tap any square on your board to mark circles, jinxes, or misses.',
-      confirmText: 'Lock clues',
+      confirmText: 'Lock answers',
       cancelText: 'Keep writing',
       icon: Lock,
       variant: 'primary',
@@ -96,9 +96,9 @@ export function getModalConfigs(lang: AppLang): AppModalsConfig {
         };
       }
       return {
-        title: `Save round ${roundNum}?`,
-        message: `Records ${currentScore} ${unit} for round ${roundNum} and resets the question and whiteboard for round ${roundNum + 1}.`,
-        confirmText: `Save round ${roundNum}`,
+        title: `Finish round ${roundNum}?`,
+        message: `Records ${currentScore} ${unit} for round ${roundNum} and resets the topic and whiteboard for round ${roundNum + 1}.`,
+        confirmText: `Finish round ${roundNum}`,
         cancelText: 'Not yet',
         icon: Check,
         variant: 'primary',

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { Star, RotateCcw, Check, Trophy, Move, Lock, Palette, Flag, Dices } from 'lucide-vue-next';
 import ConfirmModal from './ConfirmModal.vue';
 import ColorSelectModal from './ColorSelectModal.vue';
@@ -48,6 +48,16 @@ const showNextRoundModal = ref(false);
 const showSubmitModal = ref(false);
 const showColorSelectModal = ref(false);
 const selectedCellIndex = ref<number | null>(null);
+
+interface BingoToastItem {
+  type: 'row' | 'col';
+  index: number;
+  pts: number;
+}
+
+const bingoToast = ref<{ id: number; items: BingoToastItem[] } | null>(null);
+let bingoToastTimer: ReturnType<typeof setTimeout> | null = null;
+let bingoToastCounter = 0;
 
 // Load persisted state on component mount
 onMounted(() => {
@@ -165,6 +175,49 @@ const nextRoundModalConfig = computed(() =>
   modalConfigs.value.nextRound(activeRound.value + 1, totals.value.live)
 );
 
+const bingoToastDisplay = computed(() => {
+  if (!bingoToast.value) return null;
+  const items = bingoToast.value.items;
+  const totalPts = items.reduce((sum, item) => sum + item.pts, 0);
+  const lines = items
+    .map(item =>
+      item.type === 'row'
+        ? t.value.bingoRowLabel(item.index + 1)
+        : t.value.bingoColLabel(item.index + 1)
+    )
+    .join(' & ');
+  return {
+    id: bingoToast.value.id,
+    title: t.value.bingoToastTitle(items.length),
+    detail: `${lines} • ${t.value.bingoPointsLabel(totalPts)}`,
+  };
+});
+
+function clearBingoToast() {
+  if (bingoToastTimer !== null) {
+    clearTimeout(bingoToastTimer);
+    bingoToastTimer = null;
+  }
+  bingoToast.value = null;
+}
+
+function showBingoToast(items: BingoToastItem[]) {
+  if (items.length === 0) return;
+  if (bingoToastTimer !== null) {
+    clearTimeout(bingoToastTimer);
+  }
+  bingoToastCounter += 1;
+  bingoToast.value = { id: bingoToastCounter, items };
+  bingoToastTimer = setTimeout(() => {
+    bingoToast.value = null;
+    bingoToastTimer = null;
+  }, 2600);
+}
+
+onUnmounted(() => {
+  clearBingoToast();
+});
+
 function openStatusModal(index: number) {
   if (isGameOver.value || !isSubmitted.value) return;
   selectedCellIndex.value = index;
@@ -187,6 +240,9 @@ function applyCellStatus(status: CellStatus) {
     return;
   }
 
+  const prevRows = [...completedRows.value];
+  const prevCols = [...completedCols.value];
+
   if (status === 'none') {
     marks.value[i] = 'none';
     stars.value[i] = false;
@@ -202,6 +258,22 @@ function applyCellStatus(status: CellStatus) {
   }
 
   selectedCellIndex.value = null;
+
+  const newBingos: BingoToastItem[] = [];
+  completedRows.value.forEach((done, r) => {
+    if (done && !prevRows[r]) {
+      newBingos.push({ type: 'row', index: r, pts: rowPoints[r] });
+    }
+  });
+  completedCols.value.forEach((done, c) => {
+    if (done && !prevCols[c]) {
+      newBingos.push({ type: 'col', index: c, pts: colPoints[c] });
+    }
+  });
+
+  if (newBingos.length > 0) {
+    showBingoToast(newBingos);
+  }
 }
 
 function resetQuestion() {
@@ -239,6 +311,7 @@ function promptRecordRound() {
 function confirmRecordRound() {
   showNextRoundModal.value = false;
   selectedCellIndex.value = null;
+  clearBingoToast();
   if (isGameOver.value) return;
 
   rounds.value[activeRound.value] = totals.value.live;
@@ -262,6 +335,7 @@ function promptReset() {
 function confirmReset() {
   showResetModal.value = false;
   selectedCellIndex.value = null;
+  clearBingoToast();
   localStorage.removeItem(STORAGE_KEY);
   words.value = Array(9).fill('');
   marks.value = Array(9).fill('none');
@@ -284,6 +358,25 @@ function confirmTheme() {
 
 <template>
   <div class="app-container">
+    <!-- Floating Top Bingo Notification -->
+    <transition name="bingo-toast" mode="out-in">
+      <div
+        v-if="bingoToastDisplay"
+        :key="bingoToastDisplay.id"
+        class="bingo-toast"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="bingo-toast-badge" aria-hidden="true">
+          <Trophy :size="16" color="#FFFDF9" />
+        </span>
+        <span class="bingo-toast-copy">
+          <strong class="bingo-toast-title">{{ bingoToastDisplay.title }}</strong>
+          <span class="bingo-toast-detail">{{ bingoToastDisplay.detail }}</span>
+        </span>
+      </div>
+    </transition>
+
     <main
       class="card-wrapper"
       :style="{
@@ -1385,5 +1478,72 @@ function confirmTheme() {
   font-size: 1.65rem;
   line-height: 1;
   color: var(--ink);
+}
+
+/* Floating Top Bingo Notification */
+.bingo-toast {
+  position: fixed;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 150;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.55rem 1rem 0.55rem 0.65rem;
+  border-radius: 9999px;
+  background: var(--gold);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-family: var(--font-board);
+}
+
+.bingo-toast-badge {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--magenta);
+  border: 2px solid var(--ink);
+  flex-shrink: 0;
+}
+
+.bingo-toast-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.55rem;
+  line-height: 1.2;
+}
+
+.bingo-toast-title {
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+
+.bingo-toast-detail {
+  font-weight: 700;
+  font-size: 0.875rem;
+  color: var(--ink);
+}
+
+.bingo-toast-enter-active {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.bingo-toast-leave-active {
+  transition: transform 0.24s ease-in, opacity 0.22s ease;
+}
+
+.bingo-toast-enter-from,
+.bingo-toast-leave-to {
+  opacity: 0;
+  transform: translate(-50%, -140%) scale(0.95);
 }
 </style>
