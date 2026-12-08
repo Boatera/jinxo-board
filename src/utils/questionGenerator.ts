@@ -177,6 +177,7 @@ const CURATED_QUESTIONS: Record<QuestionLang, string[]> = {
     'Things commonly hung on a living room wall',
     'Crunchy snacks loud enough for the whole room to hear',
     'Sights or feelings right after a summer storm clears',
+    'Things people scramble for during holiday travel season',
   ],
 };
 
@@ -852,4 +853,43 @@ export function generateRandomQuestion(lang: QuestionLang, currentQuestion = '')
   saveHistory(history);
 
   return chosen.text;
+}
+
+/**
+ * Translates an existing curated or grammar-generated question to targetLang
+ * without rolling a new random question.
+ */
+export function translateQuestion(question: string, targetLang: QuestionLang): string {
+  if (!question) return question;
+
+  const sourceLang: QuestionLang = targetLang === 'id' ? 'en' : 'id';
+
+  const curatedIndex = CURATED_QUESTIONS[sourceLang].indexOf(question);
+  if (curatedIndex !== -1) {
+    return CURATED_QUESTIONS[targetLang][curatedIndex] ?? question;
+  }
+
+  const sourceFamilies = GRAMMAR_FAMILIES[sourceLang];
+  const targetFamilies = GRAMMAR_FAMILIES[targetLang];
+
+  for (let f = 0; f < sourceFamilies.length; f++) {
+    const sourceFamily = sourceFamilies[f];
+    const targetFamily = targetFamilies.find(fam => fam.id === sourceFamily.id) ?? targetFamilies[f];
+    if (!targetFamily) continue;
+
+    for (let t = 0; t < sourceFamily.templates.length; t++) {
+      const sourceTemplate = sourceFamily.templates[t];
+      for (let s = 0; s < sourceFamily.slots.length; s++) {
+        if (sourceTemplate.replace('{slot}', sourceFamily.slots[s]) === question) {
+          const targetTemplate = targetFamily.templates[t];
+          const targetSlot = targetFamily.slots[s];
+          if (targetTemplate && targetSlot) {
+            return targetTemplate.replace('{slot}', targetSlot);
+          }
+        }
+      }
+    }
+  }
+
+  return question;
 }

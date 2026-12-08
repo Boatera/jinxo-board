@@ -7,7 +7,7 @@ import StatusSelectModal, { type CellStatus } from './StatusSelectModal.vue';
 import { THEMES, type ThemeOption } from '../config/themes';
 import { getModalConfigs } from '../config/modals';
 import { UI_TEXT } from '../config/i18n';
-import { generateRandomQuestion, type QuestionLang } from '../utils/questionGenerator';
+import { generateRandomQuestion, translateQuestion, type QuestionLang } from '../utils/questionGenerator';
 
 const STORAGE_KEY = 'jinxo_board_state';
 const INITIAL_WORDS = Array(9).fill('');
@@ -216,8 +216,8 @@ function handleGenerateQuestion() {
 function setQuestionLang(lang: QuestionLang) {
   if (questionLang.value === lang) return;
   questionLang.value = lang;
-  if (currentQuestion.value && !isGameOver.value) {
-    currentQuestion.value = generateRandomQuestion(lang, currentQuestion.value);
+  if (currentQuestion.value) {
+    currentQuestion.value = translateQuestion(currentQuestion.value, lang);
   }
 }
 
