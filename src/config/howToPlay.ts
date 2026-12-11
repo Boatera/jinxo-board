@@ -117,7 +117,7 @@ export const HOW_TO_PLAY_CONTENT: Record<AppLang, HowToPlayContent> = {
     confirmText: 'Mengerti',
   },
   en: {
-    title: 'How to Play JiNXO',
+    title: 'How to Play JinxO',
     intro:
       'Score the most points across 3 rounds by filling 9 squares from 3 random topics, matching answers with other players, and completing Bingo lines.',
     stepsHeading: 'How Each Round Works',
