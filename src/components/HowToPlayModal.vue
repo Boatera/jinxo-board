@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ChevronLeft, ChevronRight, HelpCircle, Star } from 'lucide-vue-next';
+import HowToPlayStepAnimation from './HowToPlayStepAnimation.vue';
 import { HOW_TO_PLAY_CONTENT } from '../config/howToPlay';
 import { UI_TEXT, type AppLang } from '../config/i18n';
 
@@ -149,6 +150,10 @@ onUnmounted(() => {
                 mode="out-in"
               >
                 <div :key="currentStepIndex" class="step-slide-content">
+                  <HowToPlayStepAnimation
+                    :step-index="currentStepIndex"
+                    :lang="lang"
+                  />
                   <div class="step-slide-top">
                     <span class="step-number" aria-hidden="true">{{ currentStepIndex + 1 }}</span>
                     <strong class="step-title">{{ activeStep.title }}</strong>
@@ -282,7 +287,7 @@ onUnmounted(() => {
 .modal-card {
   width: 100%;
   max-width: 32rem;
-  max-height: min(88vh, 45rem);
+  max-height: min(90vh, 48rem);
   display: flex;
   flex-direction: column;
   border-radius: 22px;
@@ -383,12 +388,14 @@ onUnmounted(() => {
   line-height: 1.45;
   color: var(--ink-soft);
   margin: 0;
+  flex-shrink: 0;
 }
 
 .guide-section {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
+  flex-shrink: 0;
 }
 
 .section-header-row {
@@ -431,11 +438,11 @@ onUnmounted(() => {
 }
 
 .step-slide-content {
-  min-height: 5.75rem;
+  min-height: 12.75rem;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 0.45rem;
+  justify-content: flex-start;
+  gap: 0.55rem;
 }
 
 .step-slide-top {
