@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
-import { Star, RotateCcw, Check, Trophy, Move, Lock, Palette, Flag, Dices } from 'lucide-vue-next';
+import { Star, RotateCcw, Check, Trophy, Move, Lock, Palette, Flag, Dices, HelpCircle } from 'lucide-vue-next';
 import ConfirmModal from './ConfirmModal.vue';
 import ColorSelectModal from './ColorSelectModal.vue';
 import StatusSelectModal, { type CellStatus } from './StatusSelectModal.vue';
+import HowToPlayModal from './HowToPlayModal.vue';
 import { THEMES, type ThemeOption } from '../config/themes';
 import { getModalConfigs } from '../config/modals';
 import { UI_TEXT } from '../config/i18n';
@@ -47,6 +48,7 @@ const showResetModal = ref(false);
 const showNextRoundModal = ref(false);
 const showSubmitModal = ref(false);
 const showColorSelectModal = ref(false);
+const showHowToPlayModal = ref(false);
 const selectedCellIndex = ref<number | null>(null);
 
 interface BingoToastItem {
@@ -391,8 +393,8 @@ function confirmTheme() {
       <!-- Die-Cut Board Header -->
       <header class="card-header">
         <div class="brand-cluster">
-          <h1 class="brand-badge" aria-label="JiNXO">
-            <span class="brand-jinx">JiNX</span><span class="brand-o">O</span>
+          <h1 class="brand-badge" aria-label="JinxO">
+            <span class="brand-jinx">Jinx</span><span class="brand-o">O</span>
           </h1>
           <span class="phase-pill">{{ phaseSummary }}</span>
         </div>
@@ -707,6 +709,25 @@ function confirmTheme() {
       @close="showColorSelectModal = false"
     />
 
+    <!-- How to Play Modal -->
+    <HowToPlayModal
+      :is-open="showHowToPlayModal"
+      :lang="questionLang"
+      @close="showHowToPlayModal = false"
+    />
+
+    <!-- Floating Bottom-Right Help Button -->
+    <button
+      type="button"
+      class="how-to-play-fab"
+      :aria-label="t.howToPlayAria"
+      :title="t.howToPlayAria"
+      :aria-expanded="showHowToPlayModal"
+      @click="showHowToPlayModal = true"
+    >
+      <HelpCircle :size="24" :stroke-width="2.4" aria-hidden="true" />
+    </button>
+
     <!-- Confirmation Modals -->
     <ConfirmModal
       :is-open="showSubmitModal"
@@ -753,11 +774,11 @@ function confirmTheme() {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 1rem 1rem 5rem;
   font-family: var(--font-board);
 
   @media (min-width: 640px) {
-    padding: 1.5rem;
+    padding: 1.5rem 1.5rem 5.25rem;
   }
 }
 
@@ -1545,5 +1566,42 @@ function confirmTheme() {
 .bingo-toast-leave-to {
   opacity: 0;
   transform: translate(-50%, -140%) scale(0.95);
+}
+
+/* Floating Bottom-Right How To Play Button */
+.how-to-play-fab {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 50;
+  width: 3.1rem;
+  height: 3.1rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gold);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+
+  @media (min-width: 640px) {
+    right: max(1.5rem, env(safe-area-inset-right));
+    bottom: max(1.5rem, env(safe-area-inset-bottom));
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+
+  &:hover {
+    background: #FFD14D;
+    transform: translate(-1px, -1px);
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+
+  &:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
+  }
 }
 </style>

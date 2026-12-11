@@ -3,6 +3,7 @@ import type { QuestionLang } from '../utils/questionGenerator';
 export type AppLang = QuestionLang;
 
 export interface UITextBundle {
+  howToPlayAria: string;
   boardColor: string;
   newGame: string;
   phaseDone: string;
@@ -48,6 +49,7 @@ export interface UITextBundle {
 
 export const UI_TEXT: Record<AppLang, UITextBundle> = {
   id: {
+    howToPlayAria: 'Cara bermain JiNXO',
     boardColor: 'Warna papan',
     newGame: 'Main baru',
     phaseDone: '3 ronde selesai',
@@ -93,6 +95,7 @@ export const UI_TEXT: Record<AppLang, UITextBundle> = {
     },
   },
   en: {
+    howToPlayAria: 'How to play JiNXO',
     boardColor: 'Board color',
     newGame: 'New game',
     phaseDone: 'All 3 rounds complete',
