@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
-import { Star, RotateCcw, Check, Trophy, Move, Lock, Palette, Flag, Dices, HelpCircle } from 'lucide-vue-next';
+import { Star, RotateCcw, Check, Trophy, Move, Lock, Palette, Flag, Dices, HelpCircle, ShoppingBag, ExternalLink } from 'lucide-vue-next';
 import ConfirmModal from './ConfirmModal.vue';
 import ColorSelectModal from './ColorSelectModal.vue';
 import StatusSelectModal, { type CellStatus } from './StatusSelectModal.vue';
@@ -688,6 +688,35 @@ function confirmTheme() {
       </div>
     </main>
 
+    <footer class="app-footer" :aria-label="t.footerAria">
+      <div class="footer-info">
+        <div class="footer-notice">
+          <p class="footer-disclaimer">{{ t.footerDisclaimer }}</p>
+        </div>
+
+        <p class="footer-credits">
+          <span>
+            {{ t.footerDesignedBy }} <strong>Martin Ang</strong>
+          </span>
+          <span class="footer-sep" aria-hidden="true">•</span>
+          <span>
+            {{ t.footerPublishedBy }} <strong>Tabletoys</strong>
+          </span>
+        </p>
+      </div>
+
+      <a
+        href="https://tabletoys.id/store/detail/1004"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="footer-buy-link"
+      >
+        <ShoppingBag :size="15" aria-hidden="true" />
+        <span>{{ t.footerBuyGame }}</span>
+        <ExternalLink :size="14" aria-hidden="true" />
+      </a>
+    </footer>
+
     <!-- Cell Answer & Status Selection Modal -->
     <StatusSelectModal
       :is-open="selectedCellIndex !== null"
@@ -772,12 +801,15 @@ function confirmTheme() {
   width: 100%;
   min-height: 100vh;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1rem;
   padding: 1rem 1rem 5rem;
   font-family: var(--font-board);
 
   @media (min-width: 640px) {
+    gap: 1.25rem;
     padding: 1.5rem 1.5rem 5.25rem;
   }
 }
@@ -1602,6 +1634,88 @@ function confirmTheme() {
   &:active {
     transform: translate(2px, 2px);
     box-shadow: 1px 1px 0 var(--ink);
+  }
+}
+
+/* Credits & Purchase Footer */
+.app-footer {
+  width: 100%;
+  max-width: 56rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 1.15rem;
+  border-radius: 18px;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.footer-info {
+  flex: 1 1 20rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.footer-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.footer-disclaimer {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.footer-credits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.footer-sep {
+  color: var(--ink-soft);
+  opacity: 0.6;
+}
+
+.footer-buy-link {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 9999px;
+  background: var(--gold);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-size: 0.875rem;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.1s ease;
+
+  &:hover {
+    background: #FFD14D;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+
+  &:active {
+    transform: translate(2px, 2px);
+    box-shadow: 0 0 0 var(--ink);
   }
 }
 </style>

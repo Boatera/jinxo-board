@@ -39,6 +39,11 @@ export interface UITextBundle {
   squareTitle: (num?: number) => string;
   closeAria: string;
   noWordWritten: string;
+  footerAria: string;
+  footerDisclaimer: string;
+  footerDesignedBy: string;
+  footerPublishedBy: string;
+  footerBuyGame: string;
   statusLabels: {
     none: string;
     circle: string;
@@ -87,6 +92,11 @@ export const UI_TEXT: Record<AppLang, UITextBundle> = {
     squareTitle: num => (num ? `Kotak #${num}` : 'Status kotak'),
     closeAria: 'Tutup',
     noWordWritten: 'Belum ada jawaban',
+    footerAria: 'Informasi aplikasi unofficial, kredit game, dan tautan pembelian',
+    footerDisclaimer: 'Aplikasi pendamping unofficial. Tetap dukung game aslinya dengan membeli edisi resminya!',
+    footerDesignedBy: 'Dirancang oleh',
+    footerPublishedBy: 'Diterbitkan oleh',
+    footerBuyGame: 'Beli JinxO di Tabletoys',
     statusLabels: {
       none: 'Kosong',
       circle: 'Lingkaran',
@@ -133,6 +143,11 @@ export const UI_TEXT: Record<AppLang, UITextBundle> = {
     squareTitle: num => (num ? `Square #${num}` : 'Square status'),
     closeAria: 'Close',
     noWordWritten: 'No answer written',
+    footerAria: 'Unofficial app notice, game credits, and purchase link',
+    footerDisclaimer: 'Unofficial companion app. Keep supporting the original game by getting the official edition!',
+    footerDesignedBy: 'Designed by',
+    footerPublishedBy: 'Published by',
+    footerBuyGame: 'Buy JinxO at Tabletoys',
     statusLabels: {
       none: 'Empty',
       circle: 'Circle',
